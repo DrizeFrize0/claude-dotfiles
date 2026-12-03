@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Lennox CAD: a 2D drafting app with an AutoCAD-style command line.
+#   lennox-cad [FILE.dxf]
+PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.cad.app "$@"

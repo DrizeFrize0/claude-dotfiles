@@ -3,3 +3,5 @@ bibata-cursor-theme-bin
 oh-my-posh-bin
 # Live (video) wallpapers (lennox-livewall)
 mpvpaper
+# Lennox CAD reads and writes DXF files
+python-ezdxf

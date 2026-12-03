@@ -3,6 +3,17 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.4.0 · 2026-12-03 · Lennox CAD, a 2D drafting app (stage 1)
+
+- New app: Lennox CAD (`lennox-cad`, in the app menu). It works like AutoCAD's command line: type a command or press a tool, then click points or type them (`10,5`, `@3,4`, `@5<45`, or just a distance toward the cursor).
+- Draw: LINE, PLINE, CIRCLE (center, 2P, 3P), ARC (3 points, center-start-end), RECTANG (corners or Dimensions), ELLIPSE, POINT, TEXT.
+- Modify: ERASE, MOVE, COPY, ROTATE, SCALE, MIRROR (with Copy and Reference), and UNDO/REDO (Ctrl+Z, Ctrl+Y).
+- Snaps and helpers: endpoint, midpoint, center, quadrant, intersection, perpendicular, nearest and node snaps with AutoCAD's markers, plus ORTHO, POLAR, SNAP and GRID (F3, F7, F8, F9, F10), rubber bands and a live length and angle at the cursor.
+- Select by clicking, by dragging a window (objects fully inside) or a crossing (drag left: anything touched), or with Ctrl+A. Select first, then run a command, like AutoCAD.
+- DIST, ID, LIST, ZOOM (Extents, Window, Scale, Previous), PAN, REGEN, and the usual aliases (L, C, A, REC, PL, EL, E, M, CO, RO, SC, MI, U, Z).
+- Opens and saves DXF (the file format AutoCAD reads and writes). If a file has objects Lennox CAD can't draw yet, it says so and asks before saving over it, so your work isn't lost.
+- Needs the `python-ezdxf` package: `lennox upgrade` installs it. Stage 2 (TRIM, EXTEND, OFFSET, FILLET, ARRAY, HATCH), layers, DesignCenter, dimensions, plotting and 3D viewing come next.
+
 ## 3.3.1 · 2026-12-03 · lennox-net fix repairs encrypted DNS
 
 - When encrypted DNS was on and the network started blocking it (port 853), no name could be looked up, and lennox-net fix did nothing. It only changed the connections' DNS, which is ignored while encrypted DNS is on.

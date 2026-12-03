@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lennox CAD
+GenericName=2D drafting
+Comment=Draw plans and parts with an AutoCAD-style command line
+Exec=lennox-cad %f
+Icon=applications-engineering
+Terminal=false
+Categories=Graphics;Engineering;Education;
+MimeType=image/vnd.dxf;application/dxf;
+Keywords=cad;autocad;dxf;draw;drafting;lines;plans;

@@ -728,6 +728,7 @@ personalize() {
         touch "$marker"
     fi
     xdg-mime default lennox-files.desktop inode/directory 2>/dev/null
+    xdg-mime default lennox-cad.desktop image/vnd.dxf application/dxf 2>/dev/null
     xdg-mime default org.gnome.Loupe.desktop image/png image/jpeg image/webp image/gif 2>/dev/null
     xdg-mime default mpv.desktop video/mp4 video/x-matroska video/webm 2>/dev/null
     xdg-mime default org.gnome.TextEditor.desktop text/plain 2>/dev/null
