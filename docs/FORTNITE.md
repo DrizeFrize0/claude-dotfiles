@@ -35,12 +35,15 @@ after every restart.
 1. **CachyOS repositories.** A restore point is taken, then CachyOS's own script adds their repositories.
 2. **EAC tools.** Installs `cachyos-settings` (which has `eac-setup`) and updates the system.
 3. **Clear the Secure Boot keys (BIOS).** Run `systemctl reboot --firmware-setup`, or press F10 at the HP
-   logo. Open Security > Secure Boot Configuration and choose *Clear Secure Boot keys*. Keep Secure Boot
-   off for now. Save with F10.
+   logo. On a Victus, Omen or Pavilion open System Configuration > Boot Options (on an EliteBook or ProBook:
+   Advanced or Security > Secure Boot Configuration). Keep Secure Boot *Disabled* and choose
+   *Clear All Secure Boot Keys*. Save with F10. **On the restart HP shows a 4-digit code: type it and press
+   Enter**, or HP cancels the change. Check with `sudo sbctl status`: it should say *Setup Mode: Enabled*.
 4. **eac-setup.** It enrolls your key, Microsoft's keys and the CachyOS EAC key. It also installs the
    signed kernel and NVIDIA driver, signs your normal kernel and makes the Fortnite boot entry.
-5. **Secure Boot on (BIOS).** Back in Security > Secure Boot Configuration, set Secure Boot to *Enabled*.
-   Never choose *Restore factory keys*: that removes the CachyOS key.
+5. **Secure Boot on (BIOS).** Back in the same menu, set Secure Boot to *Enabled* (and type the 4-digit
+   code on the restart). Never choose *Load HP Factory Default Keys* or *Restore factory keys*: that removes
+   the CachyOS key.
 6. **The launcher.** Lennox downloads Epic's Linux launcher (Launcher Preview, AppImage) into ~/Applications.
 
 ## Play

@@ -3,6 +3,12 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.1.2 · 2026-12-03 · Fortnite setup: the right BIOS menu for HP Victus
+
+- lennox-fortnite setup, step 3, now shows the menu that HP Victus, Omen and Pavilion laptops use: System Configuration > Boot Options. Before, it only showed the one on HP's business laptops.
+- It also warns about the 4-digit code HP asks for on the next restart. If you skip the code, HP cancels the key change, and setup stays stuck on step 3.
+- When the keys are still there, step 3 says so, lists why that usually happens, and shows how to check it yourself: sudo sbctl status.
+
 ## 3.1.1 · 2026-12-03 · One command fixes the network
 
 - lennox-net fix --yes (or Settings > Connections > Fix) now does every fix it can find, one after the other, and asks for your password once per step:

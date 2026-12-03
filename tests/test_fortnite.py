@@ -79,6 +79,11 @@ with open(os.path.join(BIN, "eac-setup"), "w") as f:
     f.write("#!/bin/sh\nexit 0\n")
 os.chmod(os.path.join(BIN, "eac-setup"), 0o755)
 check(F.next_step(F.checks(pacman), True, False) == "bios-setup-mode", "step 3: clear keys in the BIOS")
+said = []
+F.setup(ask=lambda q: "n", say=said.append)
+out = "\n".join(said)
+check("Setup Mode off (its keys are still there)" in out and "4-digit code" in out and "System Configuration > Boot Options" in out
+      and "Already did this" in out and "sbctl status" in out, "step 3 says what the laptop reports, the Victus menu and HP's code")
 efi("SetupMode", 1)
 items = F.checks(pacman)
 check("Setup Mode" in by(items)["secureboot"]["now"], "Setup Mode is reported")

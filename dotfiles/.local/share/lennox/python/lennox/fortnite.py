@@ -219,15 +219,31 @@ SAFETY = """Before anything changes:
 BIOS_SETUP_MODE = """Next: clear the Secure Boot keys in the BIOS (Setup Mode). Microsoft's keys are put back
 automatically in the next step (the laptop's firmware needs them, Windows or not).
   1. Save your work. Run: systemctl reboot --firmware-setup   (or press F10 while the HP logo shows)
-  2. Security > Secure Boot Configuration (HP: "Secure Boot Configuration")
-  3. Choose "Clear Secure Boot keys" / "Delete all keys" (also called "Setup Mode"). Keep Secure Boot OFF for now.
-  4. Save (F10), boot back into Lennox and run: lennox-fortnite setup
+  2. Find the keys:
+       HP Victus / Omen / Pavilion: System Configuration > Boot Options
+       HP EliteBook / ProBook:      Advanced (or Security) > Secure Boot Configuration
+  3. Keep "Secure Boot" DISABLED and choose "Clear All Secure Boot Keys" (Yes). Do NOT choose
+     "Load HP Factory Default Keys" or "Restore Security Settings to Factory Defaults": they put the keys back.
+  4. Save and exit (F10, Yes).
+  5. IMPORTANT: on the restart HP shows a 4-digit code ("Operating System Boot Mode Change" or "Secure Boot keys
+     change"). Type that code and press Enter. Without the code (or with Esc) HP cancels the change.
+  6. Back in Lennox, run: lennox-fortnite setup
+"""
+
+SETUP_MODE_STILL_OFF = """The laptop still reports its keys (Setup Mode: off), so the BIOS change did not go through.
+That almost always means one of these:
+  - the 4-digit code at the restart was skipped (HP cancels the change without it): do steps 1-5 again
+  - "Load HP Factory Default Keys" or "Restore ... Factory Defaults" was chosen afterwards: clear the keys again
+  - Secure Boot was switched on in the same visit: keep it off until step 5
+Check it yourself any time: sudo sbctl status   (it should say "Setup Mode: Enabled")
 """
 
 BIOS_SB_ON = """Last BIOS visit: turn Secure Boot ON.
   1. Run: systemctl reboot --firmware-setup   (or F10 at the HP logo)
-  2. Security > Secure Boot Configuration > Secure Boot: Enabled. Do NOT restore the factory keys.
-  3. Save (F10). Lennox still boots as before. Then run: lennox-fortnite setup
+  2. HP Victus / Omen / Pavilion: System Configuration > Boot Options > Secure Boot: Enabled
+     (EliteBook / ProBook: Advanced or Security > Secure Boot Configuration). Do NOT load the HP factory keys.
+  3. Save (F10). On the restart, type HP's 4-digit code and press Enter. Lennox still boots as before.
+     Then run: lennox-fortnite setup
 """
 
 
@@ -268,7 +284,16 @@ def setup(ask=input, say=print):
         return 0 if ok else 1
     if step == "bios-setup-mode":
         say("Step 3 of 5: Secure Boot keys.")
+        mode = efi_flag("SetupMode")
+        if mode is None:
+            say("(Lennox can't read the firmware's Setup Mode here. Check with: sudo sbctl status)\n")
+        else:
+            say(f"Right now the laptop says: Secure Boot {'on' if efi_flag('SecureBoot') else 'off'}, "
+                f"Setup Mode {'on' if mode else 'off (its keys are still there)'}.\n")
         say(BIOS_SETUP_MODE)
+        if mode is False:
+            say("Already did this and still see this step?")
+            say(SETUP_MODE_STILL_OFF)
         return 0
     if step == "eac-setup":
         say("Step 4 of 5: CachyOS's eac-setup enrolls the keys (yours + Microsoft's + CachyOS EAC), installs the")
