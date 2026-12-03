@@ -39,7 +39,8 @@ class Page:
         files = Adw.PreferencesGroup(
             title="Your files",
             description="Copies your folders to a USB stick or another drive. Nothing is ever deleted there; caches are skipped. "
-                        "After a reinstall, Restore puts everything back, including your private SSH keys' permissions.")
+                        "Your Claude Code sessions always come along (without the login). After a reinstall, Restore puts "
+                        "everything back, including your private SSH keys' permissions.")
         files.add(rows.button_row("Copy my files now", "Plug in the drive first", "Copy", lambda: terminal(lennox_bin("lennox-safety"), "files"),
                                   "drive-removable-media-symbolic", suggested=True))
         files.add(rows.button_row("Restore my files", "From the drive back to this laptop", "Restore…",

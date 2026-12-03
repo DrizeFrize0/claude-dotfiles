@@ -53,19 +53,33 @@ open(os.path.join(home, "Documents", "essay.txt"), "w").write("hi")
 open(os.path.join(home, "Pictures", "a.png"), "w").write("png")
 open(os.path.join(home, "Pictures", "Cache", "junk"), "w").write("junk")
 open(os.path.join(home, ".ssh", "id_ed25519"), "w").write("key")
+for d in (".claude/projects/-x-y", ".claude/debug", ".claude/shell-snapshots"):
+    os.makedirs(os.path.join(home, d))
+open(os.path.join(home, ".claude", "projects", "-x-y", "s1.jsonl"), "w").write("{}")
+open(os.path.join(home, ".claude", "CLAUDE.md"), "w").write("me")
+open(os.path.join(home, ".claude", ".credentials.json"), "w").write("token")
+open(os.path.join(home, ".claude", "debug", "log.txt"), "w").write("log")
 open(os.path.join(home, ".ssh", "id_ed25519.pub"), "w").write("pub")
 os.chmod(os.path.join(home, ".ssh", "id_ed25519"), 0o600)
 drive = os.path.join(T, "usb")
 os.makedirs(drive)
 mounts = [(drive, "exfat")]
 
-check(Z.folders() == [n.strip() for n in Z.DEFAULT_FOLDERS.split(",")], "default folders")
+check(Z.folders() == [n.strip() for n in Z.DEFAULT_FOLDERS.split(",")] + [".claude"], "default folders, plus Claude's")
+check(Z.folders({"safety": {"folders": "Documents, .claude"}}) == ["Documents", ".claude"], "Claude's folder is never listed twice")
 check("--no-perms" in Z.rsync_args("exfat", "/a", "/b") and "-a" in Z.rsync_args("ext4", "/a", "/b"),
       "exFAT copies by name and date, Linux drives keep everything")
 ok, msg = Z.copy_files(dest=drive, mount_list=mounts, home=home, say=lambda *_: None)
 copied = os.path.join(Z.target(drive), "Documents", "essay.txt")
 check(ok and os.path.exists(copied), "files copied to the drive: " + msg)
 check(not os.path.exists(os.path.join(Z.target(drive), "Pictures", "Cache", "junk")), "caches skipped")
+cl = os.path.join(Z.target(drive), ".claude")
+check(os.path.exists(os.path.join(cl, "projects", "-x-y", "s1.jsonl")) and os.path.exists(os.path.join(cl, "CLAUDE.md")),
+      "Claude Code sessions and memory are copied")
+check(not os.path.exists(os.path.join(cl, ".credentials.json")) and not os.path.exists(os.path.join(cl, "debug"))
+      and not os.path.exists(os.path.join(cl, "shell-snapshots")), "but not the login token, logs or caches")
+check("--exclude" in Z.rsync_args("ext4", "/a", "/b", name=".claude") and "/debug" in Z.rsync_args("ext4", "/a", "/b", name=".claude")
+      and "/debug" not in Z.rsync_args("ext4", "/a", "/b", name="Documents"), "the Claude skips only apply to the Claude folder")
 check("(" in msg and ".minecraft" in msg, "missing folders are named, not fatal")
 check(Z.load_state()["files"]["folders"] >= 3, "the copy is remembered")
 ok, msg = Z.copy_files(dest=drive, mount_list=mounts, home=home, dry=True, say=lambda *_: None)
@@ -79,6 +93,44 @@ key = os.path.join(home2, ".ssh", "id_ed25519")
 check(ok and os.path.exists(os.path.join(home2, "Documents", "essay.txt")), "restore brings the files back: " + msg)
 check(stat.S_IMODE(os.stat(key).st_mode) == 0o600 and stat.S_IMODE(os.stat(os.path.dirname(key)).st_mode) == 0o700,
       "restore makes the private key private again")
+check(os.path.exists(os.path.join(home2, ".claude", "projects", "-x-y", "s1.jsonl"))
+      and stat.S_IMODE(os.stat(os.path.join(home2, ".claude")).st_mode) == 0o700, "Claude's folder comes back, private")
+
+# a reinstall with a new laptop name still finds the one copy on the drive
+host_dir = Z.target(drive)
+renamed = os.path.join(os.path.dirname(host_dir), "old-name")
+os.rename(host_dir, renamed)
+home3 = os.path.join(T, "home3")
+os.makedirs(home3)
+ok, msg = Z.restore_files(source=drive, mount_list=mounts, home=home3, say=lambda *_: None)
+check(ok and "old-name" in msg and os.path.exists(os.path.join(home3, "Documents", "essay.txt")),
+      "a copy made under another laptop name is found when it is the only one: " + msg)
+os.rename(renamed, host_dir)
+
+# sessions copied from Windows are filed under the Linux paths
+home4 = os.path.join(T, "home", "jado")
+proj = os.path.join(home4, ".claude", "projects")
+for n in ("C--Users-Jado-Larina", "C--Users-Jado-Larina-veto", "C--Users-Jado-Larina-Desktop-atombox", "-home-jado-lennox"):
+    os.makedirs(os.path.join(proj, n))
+open(os.path.join(proj, "C--Users-Jado-Larina-veto", "s.jsonl"), "w").write("{}")
+moved = dict(Z.claude_windows_paths(home4))
+lh = Z.encode_path(home4)
+check(moved.get("C--Users-Jado-Larina-veto") == lh + "-veto" and moved.get("C--Users-Jado-Larina") == lh
+      and moved.get("C--Users-Jado-Larina-Desktop-atombox") == lh + "-Desktop-atombox",
+      "Windows session folders move to the Linux home (a name with a space too): " + str(moved))
+check(os.path.exists(os.path.join(proj, lh + "-veto", "s.jsonl")) and os.path.isdir(os.path.join(proj, "-home-jado-lennox")),
+      "the sessions move with them; Linux folders are left alone")
+check(Z.claude_windows_paths(home4) == [], "running it again changes nothing")
+proj5 = os.path.join(T, "h5", ".claude", "projects")
+os.makedirs(os.path.join(proj5, "D--Users-sam-mc"))
+os.makedirs(os.path.join(proj5, Z.encode_path(os.path.join(T, "h5")) + "-mc"))
+check(Z.claude_windows_paths(os.path.join(T, "h5")) == [], "never overwrites a folder that already exists")
+proj6 = os.path.join(T, "h6", ".claude", "projects")
+os.makedirs(os.path.join(proj6, "C--Users-Jado-veto"))
+check(Z.claude_windows_paths(os.path.join(T, "h6")) == [("C--Users-Jado-veto", Z.encode_path(os.path.join(T, "h6")) + "-veto")],
+      "a single project folder from Windows keeps its project name")
+check(Z.encode_path("/home/jado/my game") == "-home-jado-my-game", "paths are named the way Claude Code names them")
+
 ok, msg = Z.restore_files(source=os.path.join(T, "nothing"), mount_list=mounts, home=home2, say=lambda *_: None)
 check(not ok and "Plug" in msg, "no copy found says what to do")
 

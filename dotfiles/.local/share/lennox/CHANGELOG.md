@@ -3,6 +3,12 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.0.1 · 2026-12-03 · Your Claude sessions survive a reinstall
+
+- lennox-safety files now always copies your Claude Code folder too: every session, your settings and memory. It leaves out the login token (you sign in again), logs and caches.
+- lennox-safety restore puts it back, private, and finds your copy even if the laptop got a new name during the reinstall.
+- Sessions copied from Windows are filed under your Linux folders, so claude --resume in ~/veto finds what you did in C:\Users\you\veto. Restore does it by itself; after a copy by hand, run lennox-safety claude-fix.
+
 ## 3.0.0 · 2026-12-03 · Lennox 3: Fortnite, Games, and a new look from the first second
 
 - Fortnite on Linux (beta): new lennox-fortnite. check shows every requirement in plain words (Secure Boot, TPM, the signed anti-cheat kernel, the launcher) and the next step. setup does one step per run and tells you what comes after, including the two BIOS visits. It uses CachyOS's signed EAC kernel and boot entry, so your normal Lennox and Windows boots stay as they are. play restarts into the Fortnite boot and opens Epic's launcher there. cloud opens GeForce NOW or Xbox Cloud Gaming when you just want to play now. Guide: docs/FORTNITE.md.

@@ -7,6 +7,7 @@
     python3 -m lennox.safety drives             the drives your files can be copied to
     python3 -m lennox.safety files [FOLDER]     copy your folders to a drive (nothing is ever deleted there)
     python3 -m lennox.safety restore [FOLDER]   copy them back from the drive
+    python3 -m lennox.safety claude-fix         Claude Code sessions copied from Windows: file them under the Linux paths
 
 System restore points need btrfs and snapper (the installer sets both up; every update takes one by
 itself). The safest way back is still the boot menu: "Arch Linux snapshots" boots a working desktop
@@ -15,6 +16,9 @@ from the restore point you pick. `undo` is the quick way for a bad update you no
 File copies skip caches and never delete anything on the drive. Drives formatted for Windows (exFAT, NTFS,
 FAT) cannot keep Linux permissions, so those are copied by name and date and the private SSH keys get
 their permissions back when you restore.
+
+Your Claude Code folder (~/.claude: every session, settings and memory) is always copied too, without the
+login token, logs and caches, so `claude --resume` picks up your conversations after a reinstall.
 """
 
 import json
@@ -37,6 +41,10 @@ MOUNT_ROOTS = ("/run/media/", "/media/", "/mnt/")
 EXCLUDES = ["Cache", "cache", "Cache2", "cache2", "GPUCache", "Code Cache", "ShaderCache", "node_modules", ".tmp",
             "Trash", "*.tmp", "*.lock", "lock", ".parentlock", "crashes", "minidumps"]
 KEY_FILES = ("id_rsa", "id_ed25519", "id_ecdsa", "id_dsa")
+CLAUDE = ".claude"
+ALWAYS = (CLAUDE,)                     # copied whatever the folder list in Settings says
+# Per-folder skips, anchored to that folder: the login token (you sign in again), logs and caches
+FOLDER_EXCLUDES = {CLAUDE: ["/.credentials.json", "/debug", "/shell-snapshots", "/statsig", "/telemetry", "/ide"]}
 
 
 # ------------------------------------------------------------------ state
@@ -184,7 +192,8 @@ def fs_of(path, mount_list=None):
 def folders(settings=None):
     text = S.get(settings or S.load(), "safety.folders") or DEFAULT_FOLDERS
     names = [n.strip().strip("/") for n in str(text).split(",")]
-    return [n for n in names if n and ".." not in n.split("/")]
+    names = [n for n in names if n and ".." not in n.split("/")]
+    return names + [n for n in ALWAYS if n not in names]
 
 
 def target(dest=None, settings=None, mount_list=None):
@@ -199,10 +208,10 @@ def target(dest=None, settings=None, mount_list=None):
     return os.path.join(os.path.expanduser(base), "lennox-files", socket.gethostname() or "laptop")
 
 
-def rsync_args(kind, source, dest, dry=False):
+def rsync_args(kind, source, dest, dry=False, name=""):
     flags = ["-rt", "--modify-window=2", "--no-perms", "--no-owner", "--no-group"] if kind in WINDOWS_FS else ["-a"]
     argv = ["rsync"] + flags + ["--info=stats1,progress2", "--human-readable"]
-    for pattern in EXCLUDES:
+    for pattern in EXCLUDES + FOLDER_EXCLUDES.get(name, []):
         argv += ["--exclude", pattern]
     if dry:
         argv.append("--dry-run")
@@ -213,7 +222,7 @@ def fix_permissions(home=HOME):
     """exFAT and NTFS forget Linux permissions: private keys must be private again."""
     ssh = os.path.join(home, ".ssh")
     gpg = os.path.join(home, ".gnupg")
-    for folder in (ssh, gpg):
+    for folder in (ssh, gpg, os.path.join(home, CLAUDE)):
         if os.path.isdir(folder):
             os.chmod(folder, 0o700)
     if os.path.isdir(ssh):
@@ -246,7 +255,7 @@ def copy_files(dest=None, only=None, dry=False, mount_list=None, home=HOME, say=
                                   check=False).returncode
         else:
             os.makedirs(out, exist_ok=True)
-            code = subprocess.run(rsync_args(kind, source, out, dry), check=False).returncode
+            code = subprocess.run(rsync_args(kind, source, out, dry, name), check=False).returncode
         if code not in (0, 23, 24):           # 23/24: some files vanished or could not be read (open browser files)
             return False, f"rsync stopped on {name} (code {code}). The drive may be full or unplugged."
         total += 1
@@ -263,6 +272,15 @@ def restore_files(source=None, only=None, mount_list=None, home=HOME, say=print)
     if not shutil.which("rsync"):
         return False, "rsync is missing: sudo pacman -S rsync"
     where = target(source, mount_list=mount_list)
+    if where and not os.path.isdir(where):
+        # A reinstall can give the laptop a new name: one copy on the drive is yours whatever it was called
+        parent = os.path.dirname(where)
+        try:
+            hosts = [d for d in os.listdir(parent) if os.path.isdir(os.path.join(parent, d))]
+        except OSError:
+            hosts = []
+        if len(hosts) == 1:
+            where = os.path.join(parent, hosts[0])
     if not where or not os.path.isdir(where):
         return False, f"No copy found{(' in ' + where) if where else ''}. Plug the drive in first."
     kind = fs_of(where, mount_list)
@@ -282,8 +300,45 @@ def restore_files(source=None, only=None, mount_list=None, home=HOME, say=print)
             return False, f"rsync stopped on {name} (code {code})."
         count += 1
     fix_permissions(home)
-    return (count > 0), (f"{count} folder(s) restored from {where}. Close and reopen Zen to use the restored profile."
+    moved = claude_windows_paths(home)
+    note = f" {len(moved)} Claude session folder(s) from Windows filed under Linux paths." if moved else ""
+    return (count > 0), (f"{count} folder(s) restored from {where}. Close and reopen Zen to use the restored profile.{note}"
                          if count else f"Nothing to restore in {where}.")
+
+
+def encode_path(path):
+    """How Claude Code names a project's session folder: every character that is not a letter or digit becomes -."""
+    return "".join(c if c.isalnum() and c.isascii() else "-" for c in path)
+
+
+def claude_windows_paths(home=HOME):
+    """Sessions copied from Windows sit under folders like C--Users-Jado-veto (C:\\Users\\Jado\\veto). Files them
+    under the same place in the Linux home (-home-jado-veto), so `claude --resume` in ~/veto finds them.
+    Never overwrites: a folder that already exists under the new name is left alone. Returns [(old, new)]."""
+    import re
+    projects = os.path.join(home, CLAUDE, "projects")
+    try:
+        names = sorted(os.listdir(projects))
+    except OSError:
+        return []
+    linux_home = encode_path(home)
+    windows = [n for n in names if re.match(r"^[A-Za-z]--Users-[^-]", n) and os.path.isdir(os.path.join(projects, n))]
+    # The Windows home: a session folder that starts every other one (a name with a space, "Jado L", has dashes
+    # too). Without one, the user name is taken to end at the first dash.
+    homes = [h for h in windows if any(n.startswith(h + "-") for n in windows)
+             and all(n == h or n.startswith(h + "-") for n in windows)]
+    moved = []
+    for name in windows:
+        if homes:
+            rest = name[len(homes[0]):]
+        else:
+            rest = re.match(r"^[A-Za-z]--Users-[^-]+(-.*)?$", name).group(1) or ""
+        new = linux_home + rest
+        if os.path.exists(os.path.join(projects, new)):
+            continue
+        os.rename(os.path.join(projects, name), os.path.join(projects, new))
+        moved.append((name, new))
+    return moved
 
 
 # ------------------------------------------------------------------ status
@@ -368,7 +423,14 @@ def main(argv):
         ok, message = fn(dest=dest, only=only, **kwargs) if cmd == "files" else fn(source=dest, only=only)
         print(message)
         return 0 if ok else 1
-    print("usage: lennox-safety status | snap [TEXT] | list | undo | drives | files [FOLDER] | restore [FOLDER]",
+    if cmd == "claude-fix":
+        moved = claude_windows_paths()
+        for old, new in moved:
+            print(f"{old}  ->  {new}")
+        print(f"{len(moved)} session folder(s) moved. In each project folder, run: claude --resume" if moved
+              else "Nothing to move: no Windows session folders in ~/.claude/projects.")
+        return 0
+    print("usage: lennox-safety status | snap [TEXT] | list | undo | drives | files [FOLDER] | restore [FOLDER] | claude-fix",
           file=sys.stderr)
     return 2
 
