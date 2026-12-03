@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+GenericName=Software
+Comment=Find, install, update and remove apps from Flathub, Arch and the AUR
+Exec=lennox-store
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+Keywords=apps;install;software;store;flathub;flatpak;aur;pacman;update;uninstall;

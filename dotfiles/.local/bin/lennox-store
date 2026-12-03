@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# App Store: browse, search, install, update and remove apps (Flathub, Arch and the AUR).
+#   lennox-store [--page installed|updates | --search WORDS | catalog]
+export PATH="$HOME/.local/bin:$PATH"
+PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.store "$@"

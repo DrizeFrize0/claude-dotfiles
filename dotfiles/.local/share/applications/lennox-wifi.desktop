@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi
+GenericName=Wi-Fi networks
+Comment=See the networks around you, join one with its password, forget one
+Exec=lennox-wifi
+Icon=network-wireless
+Terminal=false
+Categories=Settings;Network;
+Keywords=wifi;wireless;network;internet;password;hotspot;

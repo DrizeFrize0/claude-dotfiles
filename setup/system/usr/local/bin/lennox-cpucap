@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Fan and noise profiles: caps the processor so the fans stay quiet (root, run
+# through pkexec without a password: see /etc/polkit-1/rules.d/50-lennox-cpucap.rules).
+# It only writes the Intel power limits and boost preference below, so it can't be used for anything else.
+#   lennox-cpucap silent|cool|normal|turbo|fan-max|fan-auto
+#   lennox-cpucap calm [SECONDS]   calm start: no turbo for a while (boot and login), then the saved profile
+#   lennox-cpucap restore          the saved profile (the last one chosen; it survives restarts)
+#   lennox-cpucap guard            heat guard (a service): above 90 degrees it trims the top speed a little,
+#                                  under 80 it gives it back, so even Turbo doesn't sit at 100 degrees
+set -euo pipefail
+DIR="${LENNOX_PSTATE_DIR:-/sys/devices/system/cpu/intel_pstate}"
+SAVED="${LENNOX_CPUCAP_STATE:-/var/lib/lennox}/cpu-profile"
+FLAG="${LENNOX_CALM_FLAG:-/run/lennox-calmstart}"    # "PID END" while a calm start runs
+# Fan control the HP laptop driver (hp-wmi) offers: max speed or the laptop's own curve
+hp_fans() {
+    local d
+    for d in "${LENNOX_HWMON_DIR:-/sys/class/hwmon}"/hwmon*; do
+        case "$(cat "$d/name" 2>/dev/null)" in hp|hp_wmi|hp-wmi) [[ -w "$d/pwm1_enable" ]] && echo "$d/pwm1_enable" ;; esac
+    done
+}
+case "${1:-}" in
+    fan-max) for f in $(hp_fans); do echo 0 > "$f"; done; exit 0 ;;
+    fan-auto) for f in $(hp_fans); do echo 2 > "$f"; done; exit 0 ;;
+esac
+[[ -d "$DIR" ]] || exit 0                     # another kind of processor: nothing to cap
+
+profile_pct() {
+    case "$1" in silent) echo 60 ;; cool) echo 80 ;; normal) echo 90 ;; *) echo 100 ;; esac
+}
+
+limits() {
+    local turbo pct epp plat f
+    pct="$(profile_pct "$1")"
+    case "$1" in
+        silent) turbo=1; epp=power; plat=quiet ;;
+        cool) turbo=0; epp=balance_power; plat=cool ;;
+        normal) turbo=0; epp=balance_performance; plat=balanced ;;
+        # balance_performance, not performance: the same top speed under load, but it doesn't hold every
+        # core at full clock for light work, which only made heat (Turbo sat at 100 degrees)
+        turbo) turbo=0; epp=balance_performance; plat=performance ;;
+    esac
+    # The laptop's own fan curve (firmware profile): HP has a "cool" one that runs the fans harder
+    local PLAT="${LENNOX_PLATFORM_DIR:-/sys/firmware/acpi}/platform_profile"
+    if [[ -w "$PLAT" ]] && grep -qw "$plat" "${PLAT}_choices" 2>/dev/null; then echo "$plat" > "$PLAT" 2>/dev/null || true; fi
+    echo "$turbo" > "$DIR/no_turbo"
+    echo "$pct" > "$DIR/max_perf_pct"
+    # How eagerly the processor boosts (a cooler default than the kernel's)
+    for f in "${LENNOX_CPU_DIR:-/sys/devices/system/cpu}"/cpu[0-9]*/cpufreq/energy_performance_preference; do
+        [[ -w "$f" ]] && echo "$epp" > "$f" 2>/dev/null || true
+    done
+}
+
+saved() {
+    local p; p="$(cat "$SAVED" 2>/dev/null || true)"
+    case "$p" in silent|cool|normal|turbo) echo "$p" ;; *) echo cool ;; esac
+}
+
+calm_running() {   # a calm start that is still alive (its PID, and really this script)
+    local pid _end
+    read -r pid _end 2>/dev/null < "$FLAG" || return 1
+    [[ "$pid" =~ ^[0-9]+$ ]] && grep -qs lennox-cpucap "/proc/$pid/cmdline"
+}
+
+# Calm start: everything starting at once (boot, login) sends the processor to full turbo, and the
+# temperature jumps to 95 degrees for no gain. Turbo stays off until the rush is over, then the saved profile.
+calm() {
+    local secs="${1:-120}" now end _pid
+    [[ "$secs" =~ ^[0-9]+$ ]] && (( secs <= 600 )) || secs=120
+    end=$(( $(date +%s) + secs ))
+    if calm_running; then                       # one is running already: it just lasts longer
+        read -r _pid old < "$FLAG"
+        (( end > old )) && echo "$_pid $end" > "$FLAG"
+        return 0
+    fi
+    mkdir -p "$(dirname "$FLAG")"
+    echo "$$ $end" > "$FLAG"
+    while read -r _pid end 2>/dev/null < "$FLAG"; do
+        now=$(date +%s)
+        (( now < end )) || break
+        limits silent                           # again and again: the power daemon may put turbo back
+        sleep "${LENNOX_CALM_STEP:-5}"
+    done
+    rm -f "$FLAG"
+    limits "$(saved)"
+}
+
+cpu_temp() {
+    # The processor package temperature in whole degrees (coretemp, else the x86_pkg_temp zone)
+    local d z t=""
+    if [[ -n "${LENNOX_TEMP_FILE:-}" ]]; then
+        t="$(cat "$LENNOX_TEMP_FILE" 2>/dev/null || true)"
+    else
+        for d in "${LENNOX_HWMON_DIR:-/sys/class/hwmon}"/hwmon*; do
+            [[ "$(cat "$d/name" 2>/dev/null)" == coretemp ]] && t="$(cat "$d/temp1_input" 2>/dev/null || true)" && break
+        done
+        if [[ -z "$t" ]]; then
+            for z in /sys/class/thermal/thermal_zone*; do
+                [[ "$(cat "$z/type" 2>/dev/null)" == x86_pkg_temp ]] && t="$(cat "$z/temp" 2>/dev/null || true)" && break
+            done
+        fi
+    fi
+    [[ "$t" =~ ^[0-9]+$ ]] && echo $(( t / 1000 ))
+}
+
+# A line every few seconds: temperatures, speed limit, graphics card. When the laptop freezes or restarts
+# in a game, the last lines show whether it was heat (lennox-heat last). The file keeps about 300 lines.
+heatlog() {
+    local f="${LENNOX_HEAT_LOG:-/var/lib/lennox/heat.log}" gpu="" game="$2"
+    mkdir -p "$(dirname "$f")" 2>/dev/null || return 0
+    if command -v nvidia-smi >/dev/null 2>&1; then
+        # The graphics card is asked in the background and its answer used on the next round: when the driver
+        # hangs, nvidia-smi hangs with it, and the guard must keep watching the processor meanwhile.
+        gpu="$(cat "$f.gpu" 2>/dev/null || true)"
+        ( timeout -s KILL 2 nvidia-smi --query-gpu=temperature.gpu,clocks.sm,power.draw,utilization.gpu,clocks_throttle_reasons.active \
+              --format=csv,noheader,nounits 2>/dev/null | tr -d ' ' | head -1 > "$f.gpu.new" \
+          && [[ -s "$f.gpu.new" ]] && mv "$f.gpu.new" "$f.gpu" ) >/dev/null 2>&1 &
+    fi
+    printf '%s cpu=%s cap=%s game=%s gpu=%s\n' "$(date +%H:%M:%S)" "${1:-?}" "$cap" "$game" "${gpu:-none}" >> "$f" 2>/dev/null || return 0
+    sync "$f" 2>/dev/null || true            # a freeze must not take the last lines with it
+    if (( $(wc -l < "$f") > 600 )); then tail -n 300 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; fi
+}
+
+# Heat guard: Intel lets the processor run to 100 degrees before it slows itself down, and in Turbo
+# it lives there. This trims the top speed (max_perf_pct) a few percent at a time above HOT and
+# gives it back below COOL, never above the profile's own limit. Games barely notice: the graphics
+# card sets their speed, and the trim is small. In game mode it acts 4 degrees earlier and may go lower,
+# because a processor at 98 degrees next to a busy graphics card is what freezes a game.
+guard() {
+    local hot="${LENNOX_HOT:-90}" cool="${LENNOX_COOL:-80}" floor=50 cap base t rounds=0 h c f game=0
+    cap="$(cat "$DIR/max_perf_pct" 2>/dev/null || echo 100)"
+    [[ "$cap" =~ ^[0-9]+$ ]] || cap=100
+    while :; do
+        if ! calm_running; then
+            base="$(profile_pct "$(saved)")"
+            t="$(cpu_temp || true)"
+            game=0; compgen -G "${LENNOX_MODES_GLOB:-/run/user/*/lennox/modes/game}" >/dev/null && game=1
+            h=$hot; c=$cool; f=$floor
+            (( game )) && { h=$(( hot - 4 )); c=$(( cool - 4 )); f=40; }
+            if [[ -n "$t" ]]; then
+                if (( t >= h + 5 )); then cap=$(( cap - 10 ))
+                elif (( t >= h )); then cap=$(( cap - 4 ))
+                elif (( t < c )); then cap=$(( cap + 4 ))
+                fi
+            fi
+            (( cap > base )) && cap=$base
+            (( cap < f )) && cap=$f
+            [[ "$(cat "$DIR/max_perf_pct" 2>/dev/null)" == "$cap" ]] || echo "$cap" > "$DIR/max_perf_pct" 2>/dev/null || true
+            (( rounds % ${LENNOX_LOG_EVERY:-2} == 0 )) && heatlog "${t:-}" "$game"
+        fi
+        rounds=$(( rounds + 1 ))
+        [[ -n "${LENNOX_GUARD_ROUNDS:-}" ]] && (( rounds >= LENNOX_GUARD_ROUNDS )) && return 0
+        sleep "${LENNOX_GUARD_STEP:-2}"
+    done
+}
+
+case "${1:-}" in
+    silent|cool|normal|turbo)
+        mkdir -p "$(dirname "$SAVED")" && echo "$1" > "$SAVED" || true
+        calm_running && exit 0                  # a calm start is on: it puts this one in when it ends
+        limits "$1" ;;
+    calm) calm "${2:-}" ;;
+    guard) guard ;;
+    restore) calm_running || limits "$(saved)" ;;
+    *) echo "usage: lennox-cpucap silent|cool|normal|turbo|fan-max|fan-auto|calm [SECONDS]|restore|guard" >&2; exit 2 ;;
+esac

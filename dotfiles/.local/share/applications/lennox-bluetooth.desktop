@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth
+GenericName=Bluetooth devices
+Comment=Connect your headphones, mouse and controller; pair new ones
+Exec=lennox-bluetooth
+Icon=bluetooth
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=bluetooth;headphones;earbuds;mouse;controller;pair;speaker;

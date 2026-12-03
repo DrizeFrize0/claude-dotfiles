@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Wi-Fi: the networks around you, join one, forget one.
+#   lennox-wifi [list | on | off]
+PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.wifi "$@"

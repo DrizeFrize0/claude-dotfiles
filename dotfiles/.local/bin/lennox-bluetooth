@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Bluetooth: your devices, and pairing new ones.
+#   lennox-bluetooth [list | on | off]
+PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.bluetooth "$@"
