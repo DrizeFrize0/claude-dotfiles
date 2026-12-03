@@ -11,8 +11,14 @@
 
 Lennox itself blocks nothing on the network. The one thing it can leave behind is focus mode's list of blocked
 sites in /etc/hosts, which `fix` finds and removes (unless a focus session is running).
+
+`fix --yes` does every fix it finds, in order: the focus leftover, a wrong clock (secure sites refuse it, so almost
+everything looks blocked), name lookups pointing at a stopped service, a slow or failing DNS, encrypted DNS when the
+network filters names, broken IPv6, a too-big packet size. Then it checks again and says what is still left.
 """
 
+import email.utils
+import http.client
 import json
 import os
 import re
@@ -55,6 +61,9 @@ WATCH = [name for names in CATEGORIES.values() for name in names]
 FAKE = {"::", "0.0.0.0", "::1"}
 FOCUS_TOOL = os.environ.get("LENNOX_FOCUS_HOSTS_TOOL", "/usr/local/bin/lennox-focus-hosts")
 FOCUS_MARK = "# >>> lennox focus"
+SECUREDNS_CONF = os.environ.get("LENNOX_SECUREDNS_CONF", "/etc/systemd/resolved.conf.d/lennox-dns.conf")
+RESOLV = os.environ.get("LENNOX_RESOLV_CONF", "/etc/resolv.conf")
+CLOCK_SLACK = 300            # seconds: more than this off and secure sites start refusing
 # NetworkManager says "ethernet" and "wifi" in newer versions, "802-3-ethernet" and "802-11-wireless" in older ones
 LINK_TYPES = ("ethernet", "wifi", "802-3-ethernet", "802-11-wireless")
 WIRED = ("ethernet", "802-3-ethernet")
@@ -263,6 +272,64 @@ def remove_focus_block():
     return sh.run(["pkexec", FOCUS_TOOL, "off"], 20)[0] == 0
 
 
+def clock_skew(host="1.1.1.1", port=80, timeout=4):
+    """Seconds this laptop's clock is off (positive: ahead), from a web server's Date header over plain HTTP, which
+    works even while every secure site fails because of the clock. None: no answer."""
+    try:
+        conn = http.client.HTTPConnection(host, port, timeout=timeout)
+        conn.request("HEAD", "/", headers={"User-Agent": "Lennox"})
+        date = conn.getresponse().getheader("Date")
+        conn.close()
+        return time.time() - email.utils.parsedate_to_datetime(date).timestamp()
+    except (OSError, http.client.HTTPException, TypeError, ValueError):
+        return None
+
+
+def say_skew(seconds):
+    """3 hours ahead, 2 days behind…"""
+    n = abs(seconds)
+    for unit, size in (("day", 86400), ("hour", 3600), ("minute", 60)):
+        if n >= size:
+            k = round(n / size)
+            return f"{k} {unit}{'s' if k != 1 else ''} {'ahead' if seconds > 0 else 'behind'}"
+    return f"{n:.0f} seconds {'ahead' if seconds > 0 else 'behind'}"
+
+
+def resolv_broken(path=None):
+    """/etc/resolv.conf points at systemd-resolved, but it isn't running: no name can be looked up at all."""
+    target = os.path.realpath(path or RESOLV)
+    return "/run/systemd/resolve/" in target and not os.path.exists(target)
+
+
+def fix_clock():
+    """Sets the clock from the web now and turns on automatic time (one password prompt)."""
+    skew = clock_skew()
+    cmd = "timedatectl set-ntp true"
+    if skew is not None:
+        cmd = f"date -s @{int(time.time() - skew)} >/dev/null && (hwclock --systohc --utc 2>/dev/null || true); " + cmd
+    return sh.run(["pkexec", "sh", "-c", cmd], 120)[0] == 0
+
+
+def fix_resolv():
+    return sh.run(["pkexec", "sh", "-c", "systemctl enable --now systemd-resolved && systemctl restart NetworkManager"], 120)[0] == 0
+
+
+def securedns_on():
+    """Encrypted DNS for the whole laptop (lennox-securedns, run as root so it asks for the password once)."""
+    code, out, err = sh.run(["pkexec", "env", "LENNOX_SECUREDNS_QUICK=1", sh.bin_path("lennox-securedns"), "on"], 240)
+    lines = (out or err).strip().splitlines()
+    return code == 0, lines[-1] if lines else ""                       # its verdict; `fix` checks every site after
+
+
+def wait_online(seconds=25):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if tcp_ok("1.1.1.1", timeout=2):
+            return True
+        time.sleep(1)
+    return False
+
+
 def tcp_ok(host, port=443, timeout=3):
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     try:
@@ -435,6 +502,7 @@ def snapshot():
         "mtu_now": mtu_now(), "mtu_ok": ping_df(mtu_now() - 28), "mtu_best": None,
         "links": link_info(), "proxy": [k for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY") if os.environ.get(k)],
         "firewalls": [u for u in ("ufw", "firewalld", "nftables", "iptables") if sh.out(["systemctl", "is-active", u], 3) == "active"],
+        "clock_skew": clock_skew(), "resolv_broken": resolv_broken(), "securedns": os.path.exists(SECUREDNS_CONF),
     }
 
 
@@ -446,6 +514,13 @@ def diagnose(s):
                     "Nothing to do with your network: lennox-net fix removes it", True))
     elif s["hosts_blocked"]:
         out.append(("A focus session is running, so its sites are blocked on purpose", "Stop it: lennox-focus stop", False))
+    skew = s.get("clock_skew")
+    if skew is not None and abs(skew) > CLOCK_SLACK:
+        out.append((f"The clock is wrong: {say_skew(skew)}",
+                    "Secure sites refuse a wrong clock, so almost everything looks blocked. lennox-net fix sets it", True))
+    if s.get("resolv_broken"):
+        out.append(("Name lookups go to a service that isn't running (systemd-resolved), so no name can be found",
+                    "lennox-net fix starts it", True))
     if not s["ip_ok"]:
         out.append(("No connection to the internet at all (even by number)", "Check the cable and the router; run: nmcli device status", False))
     else:
@@ -456,11 +531,13 @@ def diagnose(s):
             out.append((f"Looking up a name takes {s['system_dns_ms']:.0f} ms (slow)", "A faster DNS: lennox-net fix", True))
         if s.get("dns_blocked"):
             out.append((f"The DNS answers a fake address (:: or 0.0.0.0) for: {', '.join(s['dns_blocked'])}",
-                        "Something on the network (router, Pi-hole, provider) filters names. Encrypted DNS goes around it: "
-                        "lennox-securedns on", False))
+                        "Something on the network (router, Pi-hole, provider) filters names. "
+                        + ("Encrypted DNS is on, so the filter sits somewhere it can't go around" if s.get("securedns") else
+                           "Encrypted DNS goes around it: lennox-net fix turns it on"), not s.get("securedns")))
         probe_states = s.get("probe", {})
-        intercepted = [n for n, st in probe_states.items() if st == "intercepted"]
-        unreachable = [n for n, st in probe_states.items() if st == "unreachable"]
+        clock_bad = skew is not None and abs(skew) > CLOCK_SLACK       # then every secure site fails: the clock line says why
+        intercepted = [n for n, st in probe_states.items() if st == "intercepted" and not clock_bad]
+        unreachable = [n for n, st in probe_states.items() if st == "unreachable" and not clock_bad]
         nameless = [n for n, st in probe_states.items() if st == "dns-none"]
         if intercepted:
             out.append((f"Something answers with the wrong certificate for: {', '.join(intercepted)}",
@@ -469,10 +546,13 @@ def diagnose(s):
         if unreachable:
             out.append((f"No secure connection to: {', '.join(unreachable)}",
                         "The name looks up fine but the site doesn't answer. If it's only one or two, the site may be down; "
-                        "if many, the router or provider blocks them by address", False))
+                        "if many, the router or the provider blocks them by address. A DNS change can't go around that; "
+                        "a VPN can, for example Cloudflare's free WARP (yay -S cloudflare-warp-bin, then warp-cli connect)", False))
         if nameless and len(nameless) < len(probe_states):
             out.append((f"No address at all for: {', '.join(nameless)}",
-                        "The DNS says these don't exist. Encrypted DNS usually fixes it: lennox-securedns on", False))
+                        "The DNS says these don't exist. " + ("Encrypted DNS is on already" if s.get("securedns") else
+                                                               "Encrypted DNS usually fixes it: lennox-net fix turns it on"),
+                        not s.get("securedns")))
         failed = [u for u, ok in s["sites"].items() if not ok]
         if failed and len(failed) < len(s["sites"]):
             out.append((f"Some sites don't open: {', '.join(u.split('//')[1] for u in failed)}",
@@ -541,8 +621,18 @@ def plan_fix(s):
     steps = []
     if s["hosts_blocked"] and not s["focus_active"]:
         steps.append(("hosts", "Take focus mode's leftover site block out of /etc/hosts"))
+    skew = s.get("clock_skew")
+    if skew is not None and abs(skew) > CLOCK_SLACK:
+        steps.append(("clock", f"Set the clock (it is {say_skew(skew)}) and keep it right automatically"))
+    if s.get("resolv_broken"):
+        steps.append(("resolv", "Start the name lookup service (systemd-resolved) that /etc/resolv.conf points at"))
     if (s["system_dns_ms"] is None and s["public_dns_ok"]) or (s["system_dns_ms"] or 0) > 150 or any(not ok for ok in s["sites"].values()):
         steps.append(("dns", "Use the fastest DNS for every wired and Wi-Fi connection"))
+    states = s.get("probe") or {}
+    filtered = [n for n, st in states.items() if st == "dns-fake"] or s.get("dns_blocked") or []
+    nameless = [n for n, st in states.items() if st == "dns-none"]
+    if not s.get("securedns") and (filtered or (nameless and len(nameless) < len(states))):
+        steps.append(("securedns", f"Encrypted DNS for the whole laptop: the network filters names ({len(filtered) + len(nameless)} blocked)"))
     if s["ipv6_addr"] and s["ipv6_ok"] is False:
         steps.append(("ipv6", "Turn IPv6 off on the connections (it is set up but doesn't work)"))
     if not s["mtu_ok"] and s.get("mtu_best") and s["mtu_best"] < s.get("mtu_now", 1500):
@@ -593,6 +683,16 @@ def main(argv):
         for key, _t in steps:
             if key == "hosts":
                 print("Block removed." if remove_focus_block() else "Couldn't remove the block (needs your approval: run again).")
+            elif key == "clock":
+                print("Clock set; it stays right by itself now." if fix_clock() else "Couldn't set the clock (needs your approval: run again).")
+            elif key == "resolv":
+                print("Name lookups work again." if fix_resolv() else "Couldn't start systemd-resolved (needs your approval: run again).")
+                wait_online()
+            elif key == "securedns":
+                print("Turning on encrypted DNS (asks for your password once)…", flush=True)
+                worked, said = securedns_on()
+                print(said if said else ("Encrypted DNS is on." if worked else "Couldn't turn on encrypted DNS (needs your approval: run again)."))
+                wait_online()
             elif key == "dns":
                 done, name = apply_dns_choice("fastest")
                 print(f"DNS: {name} on {len(done)} connection(s).")
@@ -613,6 +713,12 @@ def main(argv):
             elif key == "mtu":
                 names = set_mtu(s["mtu_best"])
                 print(f"Packet size {s['mtu_best']} on: " + ", ".join(names) if names else "No active connection to change")
+        wait_online()
+        print("\nChecking again…", flush=True)
+        after = snapshot()
+        print("\n".join(site_lines(after)))
+        left = diagnose(after)
+        print("\nStill left:\n" + "\n".join(f"  - {p}\n      -> {w}" for p, w, _f in left) if left else "\nEverything works now.")
     elif mode == "dns":
         sub = argv[2] if len(argv) > 2 else "status"
         if sub == "bench":

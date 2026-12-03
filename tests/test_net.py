@@ -132,7 +132,7 @@ class DnsBlock(unittest.TestCase):
 
     def test_diagnose_names_them(self):
         found = net.diagnose(snap(dns_blocked=["www.netflix.com"]))
-        self.assertTrue(any("www.netflix.com" in p and "lennox-securedns on" in w for p, w, _f in found))
+        self.assertTrue(any("www.netflix.com" in p and "lennox-net fix turns it on" in w for p, w, _f in found))
         self.assertEqual(net.diagnose(snap()), [])
 
 
@@ -187,7 +187,7 @@ class SiteProbe(unittest.TestCase):
         self.assertIn("Your sites", lines)
         found = text(s)
         self.assertIn("No secure connection to: www.roblox.com", found)
-        self.assertIn("lennox-securedns on", found)
+        self.assertIn("lennox-net fix turns it on", found)
 
 
 class FocusBlock(unittest.TestCase):
@@ -339,6 +339,63 @@ class Mtu(unittest.TestCase):
         self.assertIn("mtu", [k for k, _t in net.plan_fix(s)])
         self.assertNotIn("mtu", [k for k, _t in net.plan_fix(snap(mtu_ok=False, mtu_best=None))])    # unknown size: only advice
         self.assertNotIn("mtu", [k for k, _t in net.plan_fix(snap())])
+
+
+
+class MaximumFix(unittest.TestCase):
+    def test_a_wrong_clock_explains_everything(self):
+        self.assertEqual(net.say_skew(7200), "2 hours ahead")
+        self.assertEqual(net.say_skew(-3 * 86400), "3 days behind")
+        states = {n: "intercepted" for n in ("www.google.com", "discord.com")}
+        d = net.diagnose(snap(clock_skew=7200.0, probe=states))
+        self.assertIn("The clock is wrong: 2 hours ahead", d[0][0])
+        self.assertTrue(d[0][2])
+        self.assertNotIn("wrong certificate", text(snap(clock_skew=7200.0, probe=states)))   # not a filter: the clock
+        self.assertIn("wrong certificate", text(snap(clock_skew=4.0, probe=states)))
+        self.assertEqual(net.diagnose(snap(clock_skew=30.0)), [])
+
+    def test_clock_from_a_web_servers_date(self):
+        import email.utils
+        import http.server
+
+        class Behind(http.server.BaseHTTPRequestHandler):
+            def date_time_string(self, timestamp=None):
+                return email.utils.formatdate(time.time() - 3 * 3600, usegmt=True)
+
+            def do_HEAD(self):
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Behind)
+        threading.Thread(target=srv.handle_request, daemon=True).start()
+        skew = net.clock_skew("127.0.0.1", srv.server_address[1])
+        srv.server_close()
+        self.assertTrue(abs(skew - 3 * 3600) < 5, skew)
+        self.assertIsNone(net.clock_skew("127.0.0.1", 9, timeout=1))
+
+    def test_resolv_pointing_at_a_stopped_resolved(self):
+        d = tempfile.mkdtemp()
+        broken, fine, target = (os.path.join(d, n) for n in ("broken", "fine", "real.conf"))
+        os.symlink("/run/systemd/resolve/lennox-test-missing.conf", broken)
+        open(target, "w").close()
+        os.symlink(target, fine)
+        self.assertTrue(net.resolv_broken(broken))
+        self.assertFalse(net.resolv_broken(fine))
+        self.assertIn("systemd-resolved", text(snap(resolv_broken=True)))
+
+    def test_encrypted_dns_when_names_are_filtered(self):
+        filtered = {"www.netflix.com": "dns-fake", "www.google.com": "ok"}
+        self.assertIn("securedns", [k for k, _t in net.plan_fix(snap(probe=filtered))])
+        self.assertNotIn("securedns", [k for k, _t in net.plan_fix(snap(probe=filtered, securedns=True))])
+        self.assertNotIn("securedns", [k for k, _t in net.plan_fix(snap(probe={"a.com": "dns-none"}))])   # nothing resolves: not a filter
+        self.assertIn("lennox-net fix turns it on", text(snap(probe=filtered, dns_blocked=["www.netflix.com"])))
+
+    def test_every_fix_in_order(self):
+        s = snap(hosts_blocked=True, clock_skew=-90000.0, resolv_broken=True, system_dns_ms=None, ipv6_ok=False,
+                 probe={"www.netflix.com": "dns-fake", "www.google.com": "ok"})
+        self.assertEqual([k for k, _t in net.plan_fix(s)], ["hosts", "clock", "resolv", "dns", "securedns", "ipv6"])
 
 
 if __name__ == "__main__":

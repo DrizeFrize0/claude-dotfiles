@@ -37,7 +37,8 @@ class Page:
         net.add(self.net_result)
         net.add(rows.button_row("Check my connection", "Tests the cable, DNS, IPv6, sites and anything left blocking", "Check",
                                 lambda: self._net("check"), "network-wired-symbolic"))
-        net.add(rows.button_row("Fix what it finds", "Removes a leftover site block, switches to a fast DNS, turns off broken IPv6",
+        net.add(rows.button_row("Fix what it finds", "Sets a wrong clock, a fast DNS, encrypted DNS when names are blocked, turns off "
+                                "broken IPv6, removes a leftover site block. Then checks again",
                                 "Fix", lambda: self._net("fix", "--yes"), "emblem-ok-symbolic", suggested=True))
         page.add(net)
 
@@ -90,7 +91,7 @@ class Page:
         run_async(["bash", "-c", cmd], lambda *_: self.refresh())
 
     def _net(self, *args):
-        self.net_result.value_label.set_label("Working… (about 15 seconds)")
+        self.net_result.value_label.set_label("Working… (up to a minute; it may ask for your password)")
 
         def done(ok, out, err):
             self.net_result.value_label.set_label((out.strip() or err.strip() or "No answer") if ok or out.strip() else (err.strip() or "Couldn't run it"))

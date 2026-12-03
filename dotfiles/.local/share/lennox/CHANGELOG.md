@@ -3,6 +3,18 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.1.1 · 2026-12-03 · One command fixes the network
+
+- lennox-net fix --yes (or Settings > Connections > Fix) now does every fix it can find, one after the other, and asks for your password once per step:
+  - a wrong clock, which makes secure sites refuse to load, so almost everything looks blocked;
+  - name lookups pointing at a service that isn't running;
+  - a slow or failing DNS;
+  - encrypted DNS when your router or provider filters site names;
+  - broken IPv6;
+  - a packet size that is too big for the connection;
+  - focus mode's leftover site block.
+- After fixing, it checks every site again and tells you what is still left and why. Sites blocked by address, not by name, need a VPN, and it names a free one.
+
 ## 3.1.0 · 2026-12-03 · Your own Files, Wi-Fi and Bluetooth apps, and six new wallpapers
 
 - Files: a new file manager in your colors, and now the one SUPER + E opens. Your folders and USB drives on the left (with an eject button), a path bar you can click, photo previews, search as you type, folders first in a natural order (File 9 before File 10). Copy, cut, paste, rename (F2), new folder, open a terminal here, and Delete moves things to the Trash, where you can put them back or empty it. Right-click for everything. Nautilus stays installed: the menu has Open in GNOME Files.
