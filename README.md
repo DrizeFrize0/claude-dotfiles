@@ -13,7 +13,8 @@ On top of that it adds:
 - **Lennox Settings** (`SUPER + I`): a real settings app for the whole desktop. Appearance, wallpaper, bar and dock, sound and microphone, display, keyboard and touchpad, Wi-Fi and Bluetooth, power and battery, night light, graphics (NVIDIA), default apps, updates, keybindings, and a health check.
 - **Dashboard** (`SUPER + D`) and **desktop widgets**: a sidebar with quick actions, volume and brightness, music, weather, calendar, system stats and notes, plus a big clock, weather and now-playing on your wallpaper. All colored from your wallpaper.
 - **Color themes**: 12 themes (Ocean, Sakura, Sunset, Forest, Lavender, Midnight…) or colors picked from your wallpaper.
-- **More wallpapers**: the Lennox pack, 12 wallpapers painted on your machine (aurora, sunset beach, night sky, dunes, clouds…), plus the 13 ML4W ones and an optional 200+ ML4W collection.
+- **More wallpapers**: the Lennox pack, 27 wallpapers painted on your machine (a synthwave grid, a cat under the moon, low-poly mountains, aurora, sunset beach, dunes, clouds…), plus the 13 ML4W ones and an optional 200+ ML4W collection.
+- **Files, Wi-Fi and Bluetooth apps** in your colors: `SUPER + E` opens Files (USB drives, Trash, photo previews); click the Wi-Fi or Bluetooth icon in the bar for the other two.
 - **Minimize** (`SUPER + H`): windows wait on a hidden workspace; a bar button shows how many and brings them back. The minimize button inside apps works too.
 - **One-click looks**: Lennox, Glass, Neon (spinning border), Minimal, Focus, Lightweight and ML4W Classic, plus animation styles (Dynamic, Moving, Classic…).
 - **Quick panel** (`SUPER + N`): phone-style toggles (Wi-Fi, Bluetooth, mic, night light, game mode, stay awake, battery saver, dark mode), volume / mic / brightness sliders, media controls and notifications.
@@ -73,10 +74,11 @@ All shortcuts: [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 | Login | SDDM, Lennox's own theme: your blurred wallpaper, stars, a glowing card, Caps Lock warning |
 | Boot menu | GRUB with the Lennox look in your colors (`lennox-grubtheme`) |
 | Terminal | kitty + zsh + Oh My Posh, fastfetch |
-| Apps | Zen Browser, Nautilus, Papers, File Roller, Disks, Amberol, Snapshot, OnlyOffice, Vesktop, Steam, Prism Launcher, VS Code, IntelliJ |
+| Apps | Zen Browser, Lennox Files (Nautilus for advanced use), Papers, File Roller, Disks, Amberol, Snapshot, OnlyOffice, Vesktop, Steam, Prism Launcher, VS Code, IntelliJ |
 | Bar extras | Temperatures with a live tooltip (`lennox-sysmon`), AI coding spend with a monthly budget (`lennox-aispend`, needs `codeburn`) |
 | Clock & island | Clock app (timers, alarms, stopwatch, reminders, world clock) and a dynamic island under the bar (`lennox-clock`) |
 | Fortnite | Fortnite on Linux (beta) through CachyOS's signed anti-cheat boot, set up step by step (`lennox-fortnite`, see [docs/FORTNITE.md](docs/FORTNITE.md)) |
+| Files, Wi-Fi, Bluetooth | Lennox's own apps in your colors: folders, drives, Trash and previews (`lennox-files`); networks and passwords (`lennox-wifi`); headphones, controllers and pairing (`lennox-bluetooth`) |
 | Games | `SUPER + CTRL + G`: every game in one window, Fortnite on top, Steam covers, Minecraft and Epic (`lennox-gamehub`) |
 | Features | Settings > Features: turn off what you don't use, background helpers only run while on, slim mode (`lennox-features`) |
 | Gaming | Game Center in Settings: clips with a vertical TikTok copy (`lennox-clips`, `SUPER + ALT + R`), performance modes (`lennox-perf`), FPS overlay (MangoHud), Minecraft server in the bar (`lennox-mcserver`) |

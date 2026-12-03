@@ -18,8 +18,8 @@ class Page:
         wifi.add(self.wifi_switch)
         self.wifi_status = rows.info_row("Connected to", "…")
         wifi.add(self.wifi_status)
-        wifi.add(rows.link_row("Choose a network", "Also: click the Wi-Fi icon in the bar",
-                               lambda: launch([lennox_bin("lennox-menu"), "wifi"]), "network-wireless-symbolic"))
+        wifi.add(rows.link_row("Choose a network", "The Wi-Fi app. Also: click the Wi-Fi icon in the bar",
+                               lambda: launch([lennox_bin("lennox-wifi")]), "network-wireless-symbolic"))
         wifi.add(rows.link_row("Network settings", "School/work logins (WPA2-Enterprise), VPN, hotspots, wired",
                                lambda: launch(["nm-connection-editor"]), "preferences-system-network-symbolic"))
         page.add(wifi)
@@ -45,8 +45,10 @@ class Page:
         self.bt_switch = Adw.SwitchRow(title="Bluetooth")
         self.bt_switch.connect("notify::active", self._toggle_bt)
         bt.add(self.bt_switch)
-        bt.add(rows.link_row("Bluetooth devices", "Pair headphones, controllers, mice…",
-                             lambda: launch(["blueman-manager"]), "bluetooth-symbolic"))
+        bt.add(rows.link_row("Bluetooth devices", "Pair headphones, controllers, mice… Also: click the Bluetooth icon in the bar",
+                             lambda: launch([lennox_bin("lennox-bluetooth")]), "bluetooth-symbolic"))
+        bt.add(rows.link_row("More Bluetooth settings", "Sending files, audio profiles",
+                             lambda: launch(["blueman-manager"]), "preferences-system-symbolic"))
         page.add(bt)
         self.widget = page
 

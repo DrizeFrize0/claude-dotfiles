@@ -184,8 +184,9 @@
     "format-off": "󰂲",
     "format-no-controller": "",
     "interval": 30,
-    "on-click": "blueman-manager",
-    "tooltip-format": "Bluetooth: {status}",
+    "on-click": "~/.local/bin/lennox-bluetooth",
+    "on-click-right": "blueman-manager",
+    "tooltip-format": "Bluetooth: {status}\nLeft: devices  Right: more settings",
     "tooltip-format-connected": "Connected:\n{device_enumerate}",
     "tooltip-format-enumerate-connected": "{device_alias}",
     "tooltip-format-enumerate-connected-battery": "{device_alias}  {device_battery_percentage}%"
@@ -199,7 +200,7 @@
     "tooltip-format-ethernet": "{ifname}\nIP: {ipaddr}\nDown {bandwidthDownBits}  Up {bandwidthUpBits}",
     "tooltip-format-disconnected": "Not connected\nLeft: Wi-Fi networks",
     "max-length": 40,
-    "on-click": "~/.local/bin/lennox-menu wifi",
+    "on-click": "~/.local/bin/lennox-wifi",
     "on-click-right": "nm-connection-editor"
   },
   "battery": {

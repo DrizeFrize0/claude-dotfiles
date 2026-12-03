@@ -3,6 +3,14 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.1.0 · 2026-12-03 · Your own Files, Wi-Fi and Bluetooth apps, and six new wallpapers
+
+- Files: a new file manager in your colors, and now the one SUPER + E opens. Your folders and USB drives on the left (with an eject button), a path bar you can click, photo previews, search as you type, folders first in a natural order (File 9 before File 10). Copy, cut, paste, rename (F2), new folder, open a terminal here, and Delete moves things to the Trash, where you can put them back or empty it. Right-click for everything. Nautilus stays installed: the menu has Open in GNOME Files.
+- Wi-Fi: click the Wi-Fi icon in the bar. The network you are on sits at the top with Disconnect, Forget and Check sites; below are the networks around you, strongest first, with the password box right in the list. It says what went wrong in plain words (wrong password, out of range). Hidden networks too. The gear opens the old settings for school logins and VPNs.
+- Bluetooth: click the Bluetooth icon. Your devices with their battery, connect or disconnect in one click, Search finds headphones and controllers in pairing mode and Pair connects them right away. Right-click the icon (or the gear) for the old Blueman window.
+- Six new wallpapers in the Lennox pack: Neon grid (synthwave), Rooftop cat (a cat watching the moon), Low-poly peaks, Golden hour flight (birds flying home), Silk and City bokeh. lennox upgrade paints them; pick them with SUPER + W.
+- The launcher's palette has Trash, Wi-Fi and Bluetooth, and Lennox Settings opens the new apps from Connections.
+
 ## 3.0.1 · 2026-12-03 · Your Claude sessions survive a reinstall
 
 - lennox-safety files now always copies your Claude Code folder too: every session, your settings and memory. It leaves out the login token (you sign in again), logs and caches.

@@ -327,7 +327,7 @@ DEFAULTS = {
     "apps": {
         "terminal": "kitty",
         "browser": "flatpak run app.zen_browser.zen",
-        "filemanager": "nautilus",
+        "filemanager": "lennox-files",
         "editor": "code",
         "calculator": "gnome-calculator",
         "system_monitor": "missioncenter",

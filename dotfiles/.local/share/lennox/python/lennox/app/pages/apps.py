@@ -10,7 +10,7 @@ from .. import rows
 APPS = [
     ("apps.terminal", "Terminal (SUPER + RETURN)", "kitty"),
     ("apps.browser", "Browser (SUPER + B)", "flatpak run app.zen_browser.zen"),
-    ("apps.filemanager", "Files (SUPER + E)", "nautilus"),
+    ("apps.filemanager", "Files (SUPER + E)", "lennox-files"),
     ("apps.editor", "Code editor", "code"),
     ("apps.calculator", "Calculator (SUPER + C)", "gnome-calculator"),
     ("apps.system_monitor", "System monitor", "missioncenter"),

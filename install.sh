@@ -700,6 +700,13 @@ personalize() {
         ok "Heat alerts wait for 2 minutes of real heat; the Cool profile trims the short spikes"
         touch "$marker"
     fi
+    # Once: the Lennox Files app becomes the file manager (Nautilus stays installed: "Open in GNOME Files")
+    marker="$HOME/.config/lennox/.lennox-apps-v1-done"
+    if [[ ! -f "$marker" ]]; then
+        [[ "$(lennox-get apps.filemanager)" == nautilus ]] && lennox-set apps.filemanager lennox-files --no-apply >/dev/null
+        ok "New Lennox apps: Files (SUPER + E), Wi-Fi and Bluetooth (click their icons in the bar)"
+        touch "$marker"
+    fi
     # Once: headphones never start in call mode, microphones never sleep (needs the sound system restarted)
     marker="$HOME/.config/lennox/.audio-v2-done"
     if [[ ! -f "$marker" ]]; then
@@ -713,7 +720,7 @@ personalize() {
         "$HOME/.local/bin/lennox-sound" defaults && ok "Bluetooth headphones stay in full quality during calls"
         touch "$marker"
     fi
-    xdg-mime default org.gnome.Nautilus.desktop inode/directory 2>/dev/null
+    xdg-mime default lennox-files.desktop inode/directory 2>/dev/null
     xdg-mime default org.gnome.Loupe.desktop image/png image/jpeg image/webp image/gif 2>/dev/null
     xdg-mime default mpv.desktop video/mp4 video/x-matroska video/webm 2>/dev/null
     xdg-mime default org.gnome.TextEditor.desktop text/plain 2>/dev/null

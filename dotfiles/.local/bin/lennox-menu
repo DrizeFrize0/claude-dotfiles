@@ -180,10 +180,10 @@ case "${1:-apps}" in
 
     wifi)
         if [[ "$(nmcli radio wifi)" != "enabled" ]]; then
-            choice="$(printf '󰖩  Turn Wi-Fi on\n󰒓  Network settings\n' | menu "󰖪 Wi-Fi is off" -no-custom)" || exit 0
+            choice="$(printf '󰖩  Turn Wi-Fi on\n󰒓  Wi-Fi app\n' | menu "󰖪 Wi-Fi is off" -no-custom)" || exit 0
             case "$choice" in
                 *"Turn Wi-Fi on") nmcli radio wifi on && notify network-wireless "Wi-Fi on" "Looking for networks..." ;;
-                *settings) setsid -f nm-connection-editor >/dev/null 2>&1 ;;
+                *"Wi-Fi app") setsid -f "$HOME/.local/bin/lennox-wifi" >/dev/null 2>&1 ;;
             esac
             exit 0
         fi
@@ -197,11 +197,11 @@ case "${1:-apps}" in
                   mark = ($1 == "*") ? "  (connected)" : ""
                   printf "%s %s  %s%s\n", icon, lock, $4, mark
               }')"
-        choice="$(printf '%s\n󰖪  Turn Wi-Fi off\n󰒓  Network settings\n' "$list" | menu "󰖩 Wi-Fi" -no-custom)" || exit 0
+        choice="$(printf '%s\n󰖪  Turn Wi-Fi off\n󰒓  Wi-Fi app\n' "$list" | menu "󰖩 Wi-Fi" -no-custom)" || exit 0
         case "$choice" in
             "") exit 0 ;;
             *"Turn Wi-Fi off") nmcli radio wifi off && notify network-wireless-offline "Wi-Fi off" ;;
-            *"Network settings") setsid -f nm-connection-editor >/dev/null 2>&1 ;;
+            *"Wi-Fi app") setsid -f "$HOME/.local/bin/lennox-wifi" >/dev/null 2>&1 ;;
             *)
                 ssid="${choice#* * }"
                 ssid="${ssid#"${ssid%%[![:space:]]*}"}"

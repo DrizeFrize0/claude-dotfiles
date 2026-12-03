@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Files: the Lennox file manager.
+#   lennox-files [FOLDER | --trash]
+PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.files "$@"

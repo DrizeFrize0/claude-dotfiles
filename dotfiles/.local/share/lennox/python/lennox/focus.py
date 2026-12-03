@@ -32,7 +32,7 @@ HOSTS_TOOL = os.environ.get("LENNOX_FOCUS_HOSTS_TOOL", "/usr/local/bin/lennox-fo
 SOUND_END = "/usr/share/sounds/freedesktop/stereo/complete.oga"
 SOUND_BREAK_OVER = "/usr/share/sounds/freedesktop/stereo/bell.oga"
 # Never closed, whatever the list says: you need these to work
-NEVER_BLOCK = {"kitty", "dev.lennox.settings", "dev.lennox.clock", "code", "org.gnome.nautilus"}
+NEVER_BLOCK = {"kitty", "dev.lennox.settings", "dev.lennox.clock", "code", "org.gnome.nautilus", "dev.lennox.files", "dev.lennox.wifi", "dev.lennox.bluetooth"}
 LOG_DAYS = 120
 
 

@@ -8,7 +8,7 @@ shift || true
 case "$role" in
     terminal) fallback="kitty" ;;
     browser) fallback="flatpak run app.zen_browser.zen" ;;
-    filemanager) fallback="nautilus" ;;
+    filemanager) fallback="lennox-files" ;;
     editor) fallback="code" ;;
     calculator) fallback="gnome-calculator" ;;
     system_monitor) fallback="missioncenter" ;;
