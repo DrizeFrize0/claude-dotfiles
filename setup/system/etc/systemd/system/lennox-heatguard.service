@@ -1,0 +1,12 @@
+[Unit]
+Description=Lennox heat guard: trims the processor's top speed above 90 degrees, gives it back below 80
+ConditionPathExists=/sys/devices/system/cpu/intel_pstate
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/lennox-cpucap guard
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

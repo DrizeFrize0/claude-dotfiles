@@ -6,7 +6,9 @@
 
 Cool = the processor held to 80%, which trims the short heat spikes (98 degrees for a second) and costs almost nothing you can feel.
 Silent = power-saver mode and the processor capped to 60% with turbo off, which
-keeps most laptops' fans down to a whisper. Turbo = performance mode. Fan
+keeps most laptops' fans down to a whisper. Turbo = performance mode and the fans at full speed (where the
+laptop allows it). In every profile the heat guard (lennox-heatguard.service) trims the top speed above
+90 degrees and gives it back below 80, so Turbo no longer sits at 100. Fan
 *speeds* are shown where the laptop reports them; most can't be set directly.
 """
 

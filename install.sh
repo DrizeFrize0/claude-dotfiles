@@ -456,6 +456,8 @@ install_system_files() {
     install_system_file usr/local/bin/lennox-cpucap 755
     # Calm start: no turbo while the laptop starts (the 95-degree spike), then your fan profile, even before you log in
     install_system_file etc/systemd/system/lennox-calmstart.service 644
+    # Heat guard: trims the top speed above 90 degrees (Turbo used to sit at 100)
+    install_system_file etc/systemd/system/lennox-heatguard.service 644
     install_system_file usr/share/plymouth/themes/lennox/lennox.plymouth 644
     install_system_file usr/share/plymouth/themes/lennox/lennox.script 644
     install_system_file etc/polkit-1/rules.d/50-lennox-cpucap.rules 644
@@ -465,6 +467,8 @@ install_system_files() {
     sudo sed -i "s/^USER_NAME=.*/USER_NAME=$USER/" /etc/lennox/autoupdate.conf
     sudo systemctl daemon-reload
     sudo systemctl enable lennox-calmstart.service >/dev/null 2>&1 || warn "Could not enable the calm start"
+    sudo systemctl enable lennox-heatguard.service >/dev/null 2>&1 && sudo systemctl restart lennox-heatguard.service >/dev/null 2>&1 \
+        || warn "Could not start the heat guard"
     ok "Session launcher and automatic updates installed"
 }
 

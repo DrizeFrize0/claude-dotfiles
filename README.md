@@ -78,7 +78,7 @@ All shortcuts: [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 | Bar extras | Temperatures with a live tooltip (`lennox-sysmon`), AI coding spend with a monthly budget (`lennox-aispend`, needs `codeburn`) |
 | Clock & island | Clock app (timers, alarms, stopwatch, reminders, world clock) and a dynamic island under the bar (`lennox-clock`) |
 | Fortnite | Fortnite on Linux (beta) through CachyOS's signed anti-cheat boot, set up step by step (`lennox-fortnite`, see [docs/FORTNITE.md](docs/FORTNITE.md)) |
-| Files, Wi-Fi, Bluetooth | Lennox's own apps in your colors: folders, drives, Trash and previews (`lennox-files`); networks and passwords (`lennox-wifi`); headphones, controllers and pairing (`lennox-bluetooth`) |
+| Files, Wi-Fi, Bluetooth | Lennox's own apps in your colors: folders, drives, Trash and previews, copy and paste with any app, drag and drop, Open with, zip and unzip, pinned folders and Properties (`lennox-files`); networks and passwords (`lennox-wifi`); headphones, controllers and pairing (`lennox-bluetooth`) |
 | App Store | Like GNOME Software: today's pick, categories, hand-picked shelves, screenshots, Installed and Updates tabs; Flathub, Arch and the AUR (`lennox-store`) |
 | Games | `SUPER + CTRL + G`: every game in one window, Fortnite on top, Steam covers, Minecraft and Epic (`lennox-gamehub`) |
 | Features | Settings > Features: turn off what you don't use, background helpers only run while on, slim mode (`lennox-features`) |

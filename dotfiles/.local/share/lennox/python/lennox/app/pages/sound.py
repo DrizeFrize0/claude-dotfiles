@@ -7,11 +7,17 @@ from gi.repository import Adw, GLib, Gtk
 from .. import rows
 from ..util import Debouncer, launch, lennox_bin, run_async
 
-MIC_TEST = (
-    'f="${XDG_RUNTIME_DIR:-/tmp}/lennox-mic-test.wav"; rm -f "$f"; '
-    'timeout -s INT 4 pw-record --channels 1 "$f"; '
-    'pw-play "$f"; rm -f "$f"'
-)
+def mic_verdict(out):
+    """lennox-sound mic-test's lines -> the toast: the verdict, what changed, and the first tip."""
+    lines = {}
+    for line in out.splitlines():
+        key, _sep, text = line.partition(": ")
+        lines.setdefault(key, text)
+    parts = [lines.get("verdict", "Mic test done")]
+    for key in ("changed", "tip"):
+        if lines.get(key):
+            parts.append(lines[key][0].upper() + lines[key][1:])
+    return ". ".join(p.rstrip(".") for p in parts) + "."
 
 
 def _percent(device):
@@ -124,12 +130,14 @@ class Page:
         page.add(self.output.group)
 
         self.input = DeviceSection(self, "source", "Microphone", "Your laptop mic, a headset or a USB mic.")
-        self.test_row = rows.button_row("Test the microphone", "Records 4 seconds, then plays them back",
+        self.test_row = rows.button_row("Test the microphone",
+                                        "Talk for 5 seconds: you hear what others hear, and Lennox fixes the level "
+                                        "if it distorts or is too quiet",
                                         "Test", self._test_mic, "audio-input-microphone-symbolic", suggested=True)
         self.input.group.add(self.test_row)
         self.clean_row = Adw.SwitchRow(title="Clean microphone",
-                                       subtitle="Removes background noise (fans, typing) and echo from the speakers, "
-                                                "and keeps your voice at a steady volume")
+                                       subtitle="Removes background noise (fans, typing) and echo from the speakers. "
+                                                "Turn off Discord's own noise suppression with it")
         self.clean_row.add_prefix(Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic"))
         self.clean_busy = False
         self.clean_row.connect("notify::active", self._on_clean)
@@ -362,10 +370,10 @@ class Page:
         run_async([lennox_bin("lennox-sound"), "report"], done)
 
     def _test_mic(self):
-        self.ctx.toast("Recording for 4 seconds, say something…", 4)
+        self.ctx.toast("Recording for 5 seconds: talk like you do on a call…", 5)
 
-        def done(ok, _out, err):
-            self.ctx.toast("Did you hear yourself? If not, open the Health Check." if ok
-                           else f"Mic test failed: {err.strip()[-100:]}", 5)
+        def done(ok, out, err):
+            self.ctx.toast(mic_verdict(out) if out.strip() else f"Mic test failed: {err.strip()[-100:]}", 14)
+            self.input.load()
 
-        run_async(["bash", "-c", MIC_TEST], done)
+        run_async([lennox_bin("lennox-sound"), "mic-test", "5"], done)

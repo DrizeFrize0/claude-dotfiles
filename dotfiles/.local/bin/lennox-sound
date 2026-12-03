@@ -4,8 +4,10 @@
 #   lennox-sound fix                fix the safe things (mic over 100%, maxed mic boost,
 #                                   a sound card left on "off" / "pro audio"), restart sound
 #   lennox-sound clean-mic on|off|status
-#                                   noise suppression, echo cancelling and steady volume
-#                                   for the microphone (a "Microphone (clean)" input)
+#                                   noise suppression and echo cancelling for the
+#                                   microphone (a "Microphone (clean)" input)
+#   lennox-sound mic-test [SECONDS] record yourself, hear what others hear; says if the mic
+#                                   distorts, is too quiet or hisses, and sets its level
 #   lennox-sound driver auto|sof|hda   pick the Intel sound driver (needs a restart):
 #                                   sof = current one (digital mics), hda = older and simpler
 #   lennox-sound bluetooth hifi|headset-mic|status|lag|smooth
@@ -439,7 +441,9 @@ check() {
     fi
     if clean_mic_on; then
         if pactl list short sources 2>/dev/null | grep -q "$CLEAN_NODE"; then
-            note ok "Clean microphone on (noise suppression, echo cancelling, steady volume)"
+            note ok "Clean microphone on (noise suppression, echo cancelling)"
+        note warn "Discord: turn off its Noise Suppression, Echo Cancellation and Automatic Gain Control" \
+            "Lennox's clean mic already does them; both together make you sound like a robot (Discord > Settings > Voice & Video)"
         else
             note warn "Clean microphone is on but did not start" "Run: lennox-sound clean-mic on"
         fi
@@ -473,10 +477,12 @@ print_check() {
 write_clean_conf() {
     mkdir -p "${CLEAN_CONF%/*}"
     cat > "$CLEAN_CONF" <<'EOF'
-# Lennox clean microphone (Lennox Settings > Sound, or: lennox-sound clean-mic off)
+# Lennox clean microphone v2 (Lennox Settings > Sound, or: lennox-sound clean-mic off)
 # WebRTC voice processing on the default mic: noise suppression, echo
-# cancelling against whatever plays on the speakers, a low-cut filter
-# for fan and desk rumble, and automatic gain for a steady volume.
+# cancelling against whatever plays on the speakers, and a low-cut filter
+# for fan and desk rumble. No automatic gain: it pumped the background
+# noise up between words and fought Discord's own (lennox-sound mic-test
+# sets the right level once instead).
 context.modules = [
     {   name = libpipewire-module-echo-cancel
         args = {
@@ -493,7 +499,7 @@ context.modules = [
                 webrtc.extended_filter = true
                 webrtc.delay_agnostic = true
                 webrtc.voice_detection = true
-                webrtc.gain_control = true
+                webrtc.gain_control = false
             }
             capture.props = {
                 node.name = "lennox_clean_mic_capture"
@@ -545,7 +551,11 @@ clean_mic() {
             touch "${CLEAN_CONF%/*}/.lennox-clean-mic-pending"
             ;;
         login)
-            # At login: finish a setup from the installer
+            # At login: bring an older clean mic up to date, finish a setup from the installer
+            if [[ -f "$CLEAN_CONF" ]] && ! grep -q "clean microphone v2" "$CLEAN_CONF"; then
+                write_clean_conf
+                restart_sound
+            fi
             local flag="${CLEAN_CONF%/*}/.lennox-clean-mic-pending"
             [[ -f "$flag" ]] || return 0
             for _ in $(seq 1 50); do
@@ -563,6 +573,107 @@ clean_mic() {
             return 2
             ;;
     esac
+}
+
+# ---------------------------------------------------------------- mic test
+
+hardware_mic() {
+    # The real microphone: the default one, or the one under the clean microphone
+    local src; src="$(default_node source)"
+    if [[ -n "$src" && "$src" != *.monitor && "$src" != "$CLEAN_NODE"* && "$src" != echo-cancel* ]]; then
+        echo "$src"
+        return
+    fi
+    pactl list short sources 2>/dev/null \
+        | awk -v c="$CLEAN_NODE" '$2 !~ /\.monitor$/ && index($2, c) != 1 && $2 !~ /^echo-cancel/ { print $2; exit }'
+}
+
+source_percent() {
+    pactl -f json list sources 2>/dev/null | jq -r --arg n "$1" '.[] | select(.name == $n)
+        | [.volume[]?.value_percent | rtrimstr("%") | tonumber] | max // empty' 2>/dev/null
+}
+
+# Loudness of a recording: voice (95th percentile of 20 ms windows), background (10th), peak, in dBFS,
+# and the share of samples at the very top (clipping): "VOICE NOISE PEAK CLIPPED", or "none"
+MIC_ANALYZE='
+import array, math, sys, wave
+try:
+    w = wave.open(sys.argv[1])
+    ch, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+    raw = w.readframes(w.getnframes())
+except Exception:
+    raw, width = b"", 0
+if width != 2 or len(raw) < 4:
+    print("none")
+    sys.exit()
+data = array.array("h", raw[: len(raw) // 2 * 2])[::ch]
+win = max(1, rate // 50)
+levels = sorted(20 * math.log10(max(math.sqrt(sum(x * x for x in data[i:i + win]) / win), 1) / 32768)
+                for i in range(0, len(data) - win + 1, win))
+if not levels:
+    print("none")
+    sys.exit()
+peak = max(abs(x) for x in data)
+print("%d %d %.1f %.5f" % (round(levels[min(len(levels) - 1, len(levels) * 95 // 100)]), round(levels[len(levels) // 10]),
+                           20 * math.log10(max(peak, 1) / 32768), sum(1 for x in data if abs(x) >= 32600) / len(data)))
+'
+
+mic_test() {
+    # Records from the real mic and from what apps hear (the default mic) at the same time, judges the
+    # real one, sets its level if needed, and plays back what people hear. Prints verdict:/changed:/tip: lines.
+    local seconds="${1:-5}" mic dir vol voice noise peak clipped new="" verdict tip=""
+    have pw-record || { echo "verdict: pw-record is missing"; echo "tip: sudo pacman -S pipewire"; return 1; }
+    mic="$(hardware_mic)"
+    if [[ -z "$mic" ]]; then
+        echo "verdict: No microphone found"
+        echo "tip: Press Check in Lennox Settings > Sound > Drivers and sound quality"
+        return 1
+    fi
+    dir="$(mktemp -d)"
+    # TERM, not INT: a background job of a script ignores INT. pw-record finishes the file on TERM.
+    timeout -s TERM "$seconds" pw-record --target "$mic" --rate 48000 --channels 1 --format s16 "$dir/raw.wav" 2>/dev/null &
+    timeout -s TERM "$seconds" pw-record --rate 48000 --channels 1 --format s16 "$dir/heard.wav" 2>/dev/null &
+    wait
+    read -r voice noise peak clipped < <(python3 -c "$MIC_ANALYZE" "$dir/raw.wav" 2>/dev/null || echo none)
+    vol="$(source_percent "$mic")"
+    vol="${vol:-100}"
+    if [[ -z "$voice" || "$voice" == none ]]; then
+        verdict="Nothing was recorded"
+        tip="Press Check in Lennox Settings > Sound > Drivers and sound quality"
+    elif (( voice < -60 )); then
+        verdict="Your mic records silence: it's muted, or the wrong mic is picked"
+        tip="Pick your mic in Lennox Settings > Sound > Microphone, and check it isn't muted"
+    elif awk -v c="$clipped" 'BEGIN { exit !(c > 0.0005) }' || (( voice > -4 )); then
+        verdict="Too loud: your voice distorts and crackles for the people you talk to"
+        new=$(( vol * 65 / 100 )); (( new < 15 )) && new=15
+    elif (( voice < -32 )); then
+        if (( vol < 100 )); then
+            verdict="Too quiet: people have to turn you up"
+            new=$(( vol * 160 / 100 )); (( new > 100 )) && new=100
+        else
+            verdict="Too quiet, and the mic is already at 100%"
+            tip="Talk a bit closer to the laptop (the mics are next to the camera). Past 100% only adds hiss"
+        fi
+    elif (( noise > -50 && voice - noise < 20 )); then
+        verdict="Lots of hiss or background noise behind your voice"
+        (( vol > 75 )) && new=$(( vol * 80 / 100 ))
+        clean_mic_on || tip="Turn on Clean microphone (Lennox Settings > Sound) to remove it"
+    else
+        verdict="Your mic sounds good"
+    fi
+    echo "verdict: $verdict"
+    echo "level: voice ${voice:-?} dB, background ${noise:-?} dB, peak ${peak:-?} dB"
+    if [[ -n "$new" && "$new" != "$vol" ]] && pactl set-source-volume "$mic" "${new}%" 2>/dev/null; then
+        echo "changed: mic level ${vol}% -> ${new}%. Test again to hear the difference"
+    fi
+    [[ -n "$tip" ]] && echo "tip: $tip"
+    if clean_mic_on; then
+        echo "tip: In Discord (Voice & Video) turn off Noise Suppression, Echo Cancellation and Automatic Gain" \
+             "Control: Lennox's clean mic already does them, and both together make you sound like a robot"
+    fi
+    [[ "${LENNOX_MIC_TEST_PLAY:-1}" == 1 && -s "$dir/heard.wav" ]] && have pw-play && pw-play "$dir/heard.wav" 2>/dev/null
+    rm -rf "$dir"
+    return 0
 }
 
 # ---------------------------------------------------------------- fix
@@ -841,6 +952,7 @@ case "${1:-check}" in
         ;;
     fix)        fix ;;
     clean-mic)  clean_mic "${2:-status}" ;;
+    mic-test)   mic_test "${2:-5}" ;;
     driver)     set_driver "${2:-status}" ;;
     bluetooth)  set_bluetooth "${2:-status}" ;;
     outputs)    write_outputs_conf && restart_sound && echo "HDMI no longer takes over the sound by itself" ;;
@@ -857,7 +969,7 @@ case "${1:-check}" in
         have wl-copy && wl-copy < "$file" 2>/dev/null && echo "Also copied, so you can paste it anywhere."
         ;;
     *)
-        echo "usage: lennox-sound check [--json] | fix | simplify on|off|status | guard [once|watch] | clean-mic on|off|status | bluetooth hifi|headset-mic|status | driver auto|sof|hda|status | outputs | report" >&2
+        echo "usage: lennox-sound check [--json] | fix | simplify on|off|status | guard [once|watch] | clean-mic on|off|status | mic-test [SECONDS] | bluetooth hifi|headset-mic|status | driver auto|sof|hda|status | outputs | report" >&2
         exit 2
         ;;
 esac

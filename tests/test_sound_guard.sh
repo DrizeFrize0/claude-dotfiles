@@ -90,5 +90,62 @@ check "status says on" "run simplify status | head -1 | grep -q 'Simple sound: o
 run simplify off >/dev/null
 check "simplify off: the rules are gone" "[ ! -f $SIMPLE ] && run simplify status | head -1 | grep -q 'off'"
 check "the Bluetooth configuration from before is still there" "[ -f $BT ]"
+
+# 6. mic test: a fake recorder writes a voice at a set loudness; the test judges it and sets the level
+cat > "$T/bin/pw-record" <<'REC'
+#!/bin/bash
+echo "pw-record $*" >> "$FAKE/calls"
+python3 - "${@: -1}" "$FAKE_LEVEL" <<'PY'
+import math, struct, sys, wave
+out, level = sys.argv[1], sys.argv[2]
+amp = 40000 if level == "clip" else 32767 * 10 ** (float(level) / 20) * 1.414
+w = wave.open(out, "wb")
+w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+frames = []
+for i in range(48000):
+    talking = (i // 4800) % 2 == 0                     # talk, pause, talk...
+    v = amp * math.sin(i * 2 * math.pi * 220 / 48000) if talking else float(sys.argv[3] if len(sys.argv) > 3 else 20) * math.sin(i)
+    frames.append(max(-32768, min(32767, int(v))))
+w.writeframes(struct.pack("<%dh" % len(frames), *frames))
+w.close()
+PY
+exec sleep 30
+REC
+chmod +x "$T/bin/pw-record"
+echo "alsa_input.pci.analog-stereo" > "$T/default-source"
+printf '1\talsa_input.pci.analog-stereo\tm\n' > "$T/sources"
+echo '[{"name":"alsa_input.pci.analog-stereo","volume":{"mono":{"value_percent":"100%"}}}]' > "$T/sources.json"
+export LENNOX_MIC_TEST_PLAY=0
+: > "$T/calls"; OUT="$(FAKE_LEVEL=clip run mic-test 1)"
+check "mic test: records the real mic and what apps hear" "grep -q 'pw-record --target alsa_input.pci.analog-stereo' $T/calls && [ \$(grep -c pw-record $T/calls) = 2 ]"
+check "a distorting mic is turned down (100% -> 65%)" "grep -q 'Too loud' <<<\"\$OUT\" && grep -q 'set-source-volume alsa_input.pci.analog-stereo 65%' $T/calls"
+echo '[{"name":"alsa_input.pci.analog-stereo","volume":{"mono":{"value_percent":"50%"}}}]' > "$T/sources.json"
+: > "$T/calls"; OUT="$(FAKE_LEVEL=-40 run mic-test 1)"
+check "a quiet mic is turned up (50% -> 80%)" "grep -q 'Too quiet' <<<\"\$OUT\" && grep -q 'set-source-volume alsa_input.pci.analog-stereo 80%' $T/calls"
+: > "$T/calls"; OUT="$(FAKE_LEVEL=-18 run mic-test 1)"
+check "a good mic is left alone" "grep -q 'sounds good' <<<\"\$OUT\" && ! grep -q set-source-volume $T/calls"
+echo '[{"name":"alsa_input.pci.analog-stereo","volume":{"mono":{"value_percent":"100%"}}}]' > "$T/sources.json"
+: > "$T/calls"; OUT="$(FAKE_LEVEL=-40 run mic-test 1)"
+check "quiet at 100%: says so, never goes past 100%" "grep -q 'already at 100%' <<<\"\$OUT\" && ! grep -q set-source-volume $T/calls"
+: > "$T/calls"; OUT="$(FAKE_LEVEL=-90 run mic-test 1)"
+check "silence: says the mic is muted or the wrong one" "grep -q 'records silence' <<<\"\$OUT\""
+echo "lennox_clean_mic" > "$T/default-source"
+printf '1\talsa_input.pci.analog-stereo\tm\n2\tlennox_clean_mic\tm\n' > "$T/sources"
+mkdir -p "$T/cfg/pipewire/pipewire.conf.d"; echo old > "$T/cfg/pipewire/pipewire.conf.d/60-lennox-clean-mic.conf"
+: > "$T/calls"; OUT="$(FAKE_LEVEL=-18 run mic-test 1)"
+check "with the clean mic: tests the real mic under it, and gives the Discord tip" "grep -q 'pw-record --target alsa_input.pci.analog-stereo' $T/calls && grep -q 'Discord' <<<\"\$OUT\""
+
+# 7. clean mic v2: no automatic gain; an older config is replaced at login
+cat > "$T/bin/systemctl" <<'SC'
+#!/bin/bash
+echo "systemctl $*" >> "$FAKE/calls"
+SC
+chmod +x "$T/bin/systemctl"
+: > "$T/calls"; run clean-mic login >/dev/null
+CLEAN="$T/cfg/pipewire/pipewire.conf.d/60-lennox-clean-mic.conf"
+check "login: an old clean mic config is updated and sound restarted" "grep -q 'clean microphone v2' $CLEAN && grep -q 'restart pipewire' $T/calls"
+check "clean mic v2: no automatic gain (it pumped the noise up)" "grep -q 'webrtc.gain_control = false' $CLEAN && grep -q 'webrtc.noise_suppression = true' $CLEAN"
+: > "$T/calls"; run clean-mic login >/dev/null
+check "login again: nothing to do" "! grep -q restart $T/calls"
 rm -rf "$T"
 exit $fail

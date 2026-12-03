@@ -30,4 +30,21 @@ wait
 check "after calm start: the saved profile (turbo)" "[ \"\$(cat $T/no_turbo)\" = 0 ] && [ \"\$(cat $T/max_perf_pct)\" = 100 ] && [ ! -e $T/run/calm ]"
 echo 70 > "$T/max_perf_pct"; run restore; check "restore puts the saved profile back" "[ \"\$(cat $T/max_perf_pct)\" = 100 ]"
 echo "999999 0" > "$T/run/calm"; run normal; check "a calm start that died doesn't block profiles" "[ \"\$(cat $T/max_perf_pct)\" = 90 ]"
+# Heat guard: trims the top speed when hot, gives it back when cool, never past the profile
+echo 100 > "$T/max_perf_pct"; echo turbo > "$T/state/cpu-profile"; rm -f "$T/run/calm"
+g() { LENNOX_TEMP_FILE="$T/temp" LENNOX_GUARD_ROUNDS="$1" LENNOX_GUARD_STEP=0 run guard; }
+echo 99000 > "$T/temp"; g 1; check "guard: 99 degrees in Turbo -> trimmed hard (100 -> 90)" "[ \"\$(cat $T/max_perf_pct)\" = 90 ]"
+echo 92000 > "$T/temp"; g 2; check "guard: 92 degrees -> a little more (90 -> 82)" "[ \"\$(cat $T/max_perf_pct)\" = 82 ]"
+echo 85000 > "$T/temp"; g 3; check "guard: between 80 and 90 it holds" "[ \"\$(cat $T/max_perf_pct)\" = 82 ]"
+echo 70000 > "$T/temp"; g 20; check "guard: cool again -> back to full Turbo, not past it" "[ \"\$(cat $T/max_perf_pct)\" = 100 ]"
+echo cool > "$T/state/cpu-profile"; g 1; check "guard: never above the profile (Cool = 80%)" "[ \"\$(cat $T/max_perf_pct)\" = 80 ]"
+echo 100000 > "$T/temp"; echo turbo > "$T/state/cpu-profile"; echo 55 > "$T/max_perf_pct"; g 5
+check "guard: never below 50%" "[ \"\$(cat $T/max_perf_pct)\" = 50 ]"
+echo "$$ $(( $(date +%s) + 60 ))" > "$T/run/calm"; echo "1 $(( $(date +%s) + 60 ))" > /dev/null
+echo 60 > "$T/max_perf_pct"; echo 70000 > "$T/temp"
+(exec -a lennox-cpucap sleep 3) & cp_pid=$!; echo "$cp_pid $(( $(date +%s) + 60 ))" > "$T/run/calm"
+g 3; check "guard: leaves a calm start alone" "[ \"\$(cat $T/max_perf_pct)\" = 60 ]"
+kill "$cp_pid" 2>/dev/null; rm -f "$T/run/calm"
+echo 70000 > "$T/temp"; echo performance > "$T/cpu/cpu0/cpufreq/energy_performance_preference"
+LENNOX_CPU_DIR="$T/cpu" run turbo; check "turbo: boosts when there's work, not all the time (balance_performance)" "[ \"\$(cat $T/cpu/cpu0/cpufreq/energy_performance_preference)\" = balance_performance ]"
 rm -rf "$T" "$H"; exit $fail

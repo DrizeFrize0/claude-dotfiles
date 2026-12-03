@@ -74,7 +74,7 @@ class Page:
         self.rule_rows = []
         page.add(auto)
 
-        fan = Adw.PreferencesGroup(title="Fan and noise", description="Cool holds the processor to 80%: the short spikes to 98 degrees stop and you will barely feel it. Silent is quieter still (60%, turbo off). Turbo is for games. For the first two minutes after you start the laptop (and after you log in) turbo stays off, so the startup rush doesn't heat it to 95 degrees; then your profile comes back.")
+        fan = Adw.PreferencesGroup(title="Fan and noise", description="Cool holds the processor to 80%: the short spikes to 98 degrees stop and you will barely feel it. Silent is quieter still (60%, turbo off). Turbo is for games. In every profile the heat guard trims the top speed a little above 90 degrees and gives it back below 80, so the processor never sits at 100. For the first two minutes after you start the laptop (and after you log in) turbo stays off, so the startup rush doesn't heat it to 95 degrees; then your profile comes back.")
         fan.add(rows.combo_row(store, "fan.profile", "Profile", [("silent", "Silent"), ("cool", "Cool (trims heat spikes)"), ("normal", "Normal"), ("turbo", "Turbo")]))
         self.fan_row = rows.info_row("Right now", "…")
         fan.add(self.fan_row)

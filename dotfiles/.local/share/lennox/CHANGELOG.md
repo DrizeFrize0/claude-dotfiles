@@ -3,6 +3,29 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.3.0 · 2026-12-03 · Files that copy and paste, a clearer mic, a cooler Turbo
+
+- Files: copy and paste work now, and Esc never closes the window.
+  - Pasted files show up. Before, the folder view froze for good once any app saved a file the safe way (a temp file, then a rename). Files then looked like paste did nothing, even though the files were there.
+  - Ctrl+C, Ctrl+X, Ctrl+V, Delete, F2 and the other shortcuts work on every keyboard layout, Arabic too. Delete and Backspace also work: the search box used to swallow them.
+  - Copy and paste work with every other app: another Files window, GNOME Files, Dolphin and the browser. Pasting a screenshot makes a .png, and pasting text makes a .txt.
+  - Esc closes the name box, then clears the search, then clears the selection. Ctrl+W closes the window.
+  - Big copies show a progress bar with Cancel, and a cancelled copy leaves no half file behind. Moving to a USB drive works: it copies, then removes the original.
+  - Drag and drop: drag files onto a folder, the sidebar, the Trash or another app. On the same drive this moves them; Ctrl copies, Shift moves.
+  - The right-click menu has more:
+    - Open with (and Find an app in the App Store)
+    - Open in a new window, and Paste into this folder
+    - Duplicate, New text file
+    - Compress to .zip, and Extract here (zip, tar, 7z, rar)
+    - Pin to the sidebar
+    - Properties, with folder size, permissions and Opens with
+  - A click on empty space clears the selection. Ctrl+N opens a new window, Ctrl+F searches, and the mouse's side buttons go back and forward.
+- Microphone:
+  - Test the microphone (Settings > Sound) now measures your voice. If it distorts or is too quiet, the test sets the mic level, then plays back what people hear (lennox-sound mic-test).
+  - The clean microphone no longer changes your volume by itself, which pumped the background noise up between words.
+  - The check reminds you to turn off Discord's own noise suppression, echo cancellation and automatic gain while the clean mic is on: both together make you sound like a robot.
+- Heat: Turbo used to sit at 100 degrees. A new heat guard (lennox-heatguard.service) trims the processor's top speed a little above 90 degrees and gives it back below 80, in every profile. Turbo also stops holding every core at full speed when there's little to do.
+
 ## 3.2.0 · 2026-12-03 · An App Store app, and a cooler start
 
 - The App Store is its own app now, like GNOME Software (App Store in the app menu, or lennox-store):
