@@ -66,12 +66,12 @@ def pages(entries, name="there", since=None):
          "tips": tips(("SUPER + F12", "Start a focus session"), ("lennox-school add \"Essay\" sun", "Add a deadline"),
                       ("Settings > School", "Quiet during school hours")),
          "action": ("Open Focus", "lennox-settings --page focus")},
-        {"id": "play", "icon": "input-gaming-symbolic", "title": "Games and battery",
-         "body": "Games get their own mode automatically. Pin an app to the GTX 1650, and set a charge limit so the "
-                 "battery lasts for years.",
-         "tips": tips(("SUPER + ALT + G", "Game mode"), ("lennox-gpu pin blender", "Always use the NVIDIA GPU"),
-                      ("lennox-laptop limit 80", "Charge only to 80%")),
-         "action": ("Open Power", "lennox-settings --page power")},
+        {"id": "play", "icon": "input-gaming-symbolic", "title": "Games, Fortnite too",
+         "body": "All your games live in one window, Fortnite included: Lennox sets up its anti-cheat boot step by "
+                 "step. Games get their own mode automatically.",
+         "tips": tips(("SUPER + CTRL + G", "All my games"), ("SUPER + ALT + G", "Game mode"),
+                      ("lennox-fortnite check", "Is this PC ready for Fortnite?")),
+         "action": ("Open Games", "lennox-gamehub")},
         {"id": "news", "icon": "software-update-available-symbolic", "title": f"What's new in {VERSION}",
          "body": "Everything that changed since you last looked." if news else "You are up to date.",
          "tips": news, "action": ("Open the full list", "lennox-settings --page about")},

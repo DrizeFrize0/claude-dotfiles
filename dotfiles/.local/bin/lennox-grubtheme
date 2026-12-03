@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# The Lennox look for the GRUB boot menu: a night sky in your accent color, LENNOX on top, a glass panel,
+# a glowing pill on the chosen entry, icons for Lennox, Windows, the memory test and the BIOS, a countdown.
+# Entries read "Lennox" instead of "Arch Linux", and Windows is listed (os-prober).
+#   lennox-grubtheme status          what the boot menu has now
+#   lennox-grubtheme plan            what "enable" would change (changes nothing)
+#   lennox-grubtheme enable --yes    install the theme and rebuild the menu (asks for your password)
+#   lennox-grubtheme restyle         repaint it in your current accent color (after a theme change)
+#   lennox-grubtheme disable --yes   put /etc/default/grub back as it was and remove the theme
+#   lennox-grubtheme preview FILE    draw what the menu will look like into FILE (changes nothing)
+# Backup: /etc/default/grub.lennox-theme-backup. Tests point LENNOX_ROOT and LENNOX_SUDO at a fake system.
+ROOT="${LENNOX_ROOT:-}"
+SUDO="${LENNOX_SUDO-sudo}"
+GRUB_DEFAULT_FILE="$ROOT/etc/default/grub"
+BACKUP="$GRUB_DEFAULT_FILE.lennox-theme-backup"
+GRUB_DIR="$ROOT/boot/grub"
+THEME_DIR="$GRUB_DIR/themes/lennox"
+THEME_TXT="/boot/grub/themes/lennox/theme.txt"      # the path GRUB itself sees
+COLORS="${LENNOX_COLORS:-$HOME/.config/lennox/colors.json}"
+LOGO_DIR="${LENNOX_LOGO_DIR:-$HOME/.config/lennox/assets/logo}"
+
+im() { if command -v magick >/dev/null; then magick "$@"; else convert "$@"; fi 2>/dev/null; }
+
+# The accent color of the desktop (Lennox colors), so the boot menu matches it
+accent() {
+    local c=""
+    [[ -r "$COLORS" ]] && c="$(jq -r '.primary // empty' "$COLORS" 2>/dev/null)"
+    [[ "$c" =~ ^#[0-9a-fA-F]{6}$ ]] || c="#9db8ff"
+    echo "$c"
+}
+
+font_file() {   # font_file STYLE -> a font file (Inter first, then DejaVu, then anything)
+    local f
+    for name in "Inter:style=$1" "DejaVu Sans:style=$1" "sans-serif:style=$1"; do
+        f="$(fc-match -f '%{file}' "$name" 2>/dev/null)"
+        [[ -f "$f" ]] && { echo "$f"; return; }
+    done
+}
+
+# ---------------------------------------------------------------- the art
+
+make_theme() {   # make_theme DIR: every file of the theme into DIR (no root needed)
+    local dir="$1" acc tmp regular bold
+    acc="$(accent)"; tmp="$(mktemp -d)"
+    regular="$(font_file Regular)"; bold="$(font_file Bold)"
+    mkdir -p "$dir/icons"
+
+    # Background: deep night, a soft planet glow in the accent color, stars, a glass panel where the menu sits
+    im -size 1920x1080 gradient:'#0d1130-#04050b' "$tmp/base.png"
+    im -size 1920x1080 xc:none -fill "$acc" -draw 'circle 1560,250 1560,640' -channel A -evaluate multiply 0.55 +channel \
+        -blur 0x120 "$tmp/glow.png"
+    im -size 1920x1080 xc:none -fill '#05060e' -draw 'circle 1640,310 1640,660' -blur 0x2 "$tmp/shade.png"
+    im -size 1920x1080 xc:black +noise Random -colorspace Gray -threshold 99.2% -blur 0x0.6 -level 0,60% "$tmp/stars.png"
+    im "$tmp/base.png" "$tmp/glow.png" -composite "$tmp/shade.png" -composite "$tmp/stars.png" -compose screen -composite \
+        "$tmp/sky.png"
+    # the panel: 40% wide, from 34% to 80% high (the menu boxes in theme.txt sit inside it)
+    im "$tmp/sky.png" -fill 'rgba(255,255,255,0.055)' -stroke 'rgba(255,255,255,0.12)' -strokewidth 2 \
+        -draw 'roundrectangle 556,356 1364,872 36,36' "$tmp/panel.png"
+    cp "$tmp/panel.png" "$tmp/bg.png"
+    if [[ -n "$bold" ]]; then
+        im "$tmp/bg.png" -font "$bold" -pointsize 76 -kerning 26 -fill '#eef1ff' -gravity north -annotate +0+168 'LENNOX' \
+            -font "${regular:-$bold}" -pointsize 24 -kerning 6 -fill 'rgba(220,228,255,0.55)' -annotate +0+272 'choose where to go' \
+            "$tmp/named.png" && [[ -s "$tmp/named.png" ]] && mv -f "$tmp/named.png" "$tmp/bg.png"
+    fi
+    cp "$tmp/bg.png" "$dir/background.png"
+
+    # The selected entry: a glassy pill outlined in the accent color (left cap, middle, right cap)
+    im -size 56x56 xc:none \( -size 56x56 xc:none -fill "$acc" -draw 'roundrectangle 1,1 54,54 27,27' -channel A -evaluate multiply 0.30 +channel \) \
+        -composite -fill none -stroke "$acc" -strokewidth 2 -draw 'roundrectangle 1,1 54,54 27,27' "$tmp/pill.png"
+    im "$tmp/pill.png" -crop 28x56+0+0 +repage "$dir/select_w.png"
+    im "$tmp/pill.png" -crop 4x56+26+0 +repage "$dir/select_c.png"
+    im "$tmp/pill.png" -crop 28x56+28+0 +repage "$dir/select_e.png"
+
+    # Icons (white glyphs, 48 px): the GRUB entry classes they belong to
+    local white='#e9edff'
+    if [[ -f "$LOGO_DIR/lennox-logo-128.png" ]]; then
+        im "$LOGO_DIR/lennox-logo-128.png" -resize 48x48 "$dir/icons/lennox.png"
+    else
+        im -size 48x48 xc:none -fill "$white" -draw 'circle 24,24 24,4' -fill '#0d1130' -draw 'circle 30,18 30,8' "$dir/icons/lennox.png"
+    fi
+    im -size 48x48 xc:none -fill "$white" -draw 'polygon 24,3 45,45 24,35 3,45' "$dir/icons/arch.png"
+    im -size 48x48 xc:none -fill "$white" -draw 'roundrectangle 4,4 22,22 3,3' -draw 'roundrectangle 26,4 44,22 3,3' \
+        -draw 'roundrectangle 4,26 22,44 3,3' -draw 'roundrectangle 26,26 44,44 3,3' "$dir/icons/windows.png"
+    im -size 48x48 xc:none -fill none -stroke "$white" -strokewidth 4 -draw 'roundrectangle 9,9 39,39 5,5' \
+        -fill "$white" -stroke none -draw 'rectangle 17,17 31,31' "$dir/icons/memtest86.png"
+    im -size 48x48 xc:none -fill none -stroke "$white" -strokewidth 5 -draw 'circle 24,24 24,12' \
+        -strokewidth 6 -draw 'line 24,2 24,9' -draw 'line 24,39 24,46' -draw 'line 2,24 9,24' -draw 'line 39,24 46,24' \
+        "$dir/icons/efi.png"
+    im -size 48x48 xc:none -fill none -stroke "$white" -strokewidth 4 -draw 'circle 24,24 24,6' \
+        -draw 'polyline 24,13 24,24 32,29' "$dir/icons/recovery.png"
+    for alias in memtest memtest86+; do cp "$dir/icons/memtest86.png" "$dir/icons/$alias.png"; done
+    cp "$dir/icons/lennox.png" "$dir/icons/gnu-linux.png"
+    cp "$dir/icons/efi.png" "$dir/icons/uefi-firmware.png"
+
+    # Fonts: GRUB only reads its own format (pf2)
+    if command -v grub-mkfont >/dev/null && [[ -n "$regular" ]]; then
+        grub-mkfont -s 24 -n Lennox -o "$dir/lennox-24.pf2" "$regular" 2>/dev/null
+        grub-mkfont -s 18 -n Lennox -o "$dir/lennox-18.pf2" "$regular" 2>/dev/null
+        grub-mkfont -s 24 -n Lennox -o "$dir/lennox-bold-24.pf2" "${bold:-$regular}" 2>/dev/null
+    fi
+    write_theme_txt "$dir" "$acc"
+    rm -rf "$tmp"
+}
+
+# The font names GRUB knows, read from the pf2 files themselves (a missing font falls back to GRUB's own)
+pf2_name() { [[ -f "$1" ]] && strings "$1" 2>/dev/null | sed -n '2,6p' | grep -m1 -E ' [0-9]+$'; }
+
+write_theme_txt() {
+    local dir="$1" acc="$2" item sel small
+    item="$(pf2_name "$dir/lennox-24.pf2")"; item="${item:-Unknown Regular 16}"
+    sel="$(pf2_name "$dir/lennox-bold-24.pf2")"; sel="${sel:-$item}"
+    small="$(pf2_name "$dir/lennox-18.pf2")"; small="${small:-$item}"
+    cat > "$dir/theme.txt" <<EOF
+# Lennox boot menu (made by lennox-grubtheme; repaint with: lennox-grubtheme restyle)
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#04050b"
+terminal-font: "$small"
+terminal-left: "10%"
+terminal-top: "10%"
+terminal-width: "80%"
+terminal-height: "80%"
+
++ boot_menu {
+    left = 31%
+    top = 36%
+    width = 38%
+    height = 40%
+    item_font = "$item"
+    item_color = "#c9d1f2"
+    selected_item_font = "$sel"
+    selected_item_color = "#ffffff"
+    selected_item_pixmap_style = "select_*.png"
+    icon_width = 32
+    icon_height = 32
+    item_icon_space = 18
+    item_height = 56
+    item_padding = 18
+    item_spacing = 10
+    scrollbar = false
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 84%
+    width = 100%
+    align = "center"
+    font = "$small"
+    color = "$acc"
+    text = "Starting the first entry in %d s"
+}
+
++ label {
+    left = 0
+    top = 89%
+    width = 100%
+    align = "center"
+    font = "$small"
+    color = "#7d86ad"
+    text = "Up / Down to choose     Enter to start     E to edit"
+}
+EOF
+}
+
+# ---------------------------------------------------------------- /etc/default/grub
+
+get_var() { sed -n -E "s/^$1=//p" "$GRUB_DEFAULT_FILE" 2>/dev/null | tail -1 | tr -d "\"'"; }
+
+set_var() {   # set_var KEY VALUE: replaces the line (also a commented one), or adds it
+    local key="$1" value="$2" tmp
+    tmp="$(mktemp)"
+    if grep -qE "^#?\s*$key=" "$GRUB_DEFAULT_FILE"; then
+        awk -v k="$key" -v v="$value" 'BEGIN{done=0} $0 ~ "^#?[[:space:]]*" k "=" && !done {print k "=\"" v "\""; done=1; next} {print}' \
+            "$GRUB_DEFAULT_FILE" > "$tmp"
+    else
+        cat "$GRUB_DEFAULT_FILE" > "$tmp"; printf '%s="%s"\n' "$key" "$value" >> "$tmp"
+    fi
+    $SUDO cp "$tmp" "$GRUB_DEFAULT_FILE"; rm -f "$tmp"
+}
+
+comment_var() {   # comment_var KEY: turns KEY=... into #KEY=... (the console-only output hides the theme)
+    local tmp; tmp="$(mktemp)"
+    sed -E "s/^($1=)/#\1/" "$GRUB_DEFAULT_FILE" > "$tmp" && $SUDO cp "$tmp" "$GRUB_DEFAULT_FILE"; rm -f "$tmp"
+}
+
+rebuild_menu() {
+    command -v grub-mkconfig >/dev/null || { echo "grub-mkconfig is missing (is GRUB your boot menu?)"; return 1; }
+    $SUDO grub-mkconfig -o "$GRUB_DIR/grub.cfg" >/dev/null 2>&1 && echo "Boot menu rebuilt."
+}
+
+theme_on() { [[ "$(get_var GRUB_THEME)" == "$THEME_TXT" && -f "$THEME_DIR/theme.txt" ]]; }
+
+# ---------------------------------------------------------------- commands
+
+status() {
+    [[ -f "$GRUB_DEFAULT_FILE" ]] || { echo "No /etc/default/grub: this laptop does not boot with GRUB."; return 0; }
+    echo "Lennox theme:    $(theme_on && echo on || echo off)"
+    echo "Entry name:      $(get_var GRUB_DISTRIBUTOR || true)"
+    echo "Menu shows for:  $(get_var GRUB_TIMEOUT) s ($(get_var GRUB_TIMEOUT_STYLE))"
+    if [[ "$(get_var GRUB_DISABLE_OS_PROBER)" == "false" ]]; then echo "Windows entry:   on (os-prober)"; else echo "Windows entry:   off"; fi
+    command -v os-prober >/dev/null || echo "                 (os-prober is not installed)"
+    echo "Accent color:    $(accent)"
+}
+
+plan() {
+    echo "lennox-grubtheme enable would:"
+    echo "  - save /etc/default/grub to $BACKUP (first time only)"
+    echo "  - paint the theme into /boot/grub/themes/lennox (accent $(accent))"
+    echo "  - set GRUB_THEME, GRUB_GFXMODE=auto, GRUB_TIMEOUT_STYLE=menu, GRUB_DISTRIBUTOR=\"Lennox\""
+    echo "  - show the menu for 5 seconds (if it was hidden or 0 s)"
+    echo "  - list Windows (GRUB_DISABLE_OS_PROBER=false; installs os-prober if missing)"
+    grep -qE '^GRUB_TERMINAL_OUTPUT=.*console' "$GRUB_DEFAULT_FILE" 2>/dev/null && echo "  - turn off the text-only menu (GRUB_TERMINAL_OUTPUT=console)"
+    echo "  - rebuild /boot/grub/grub.cfg"
+    echo "Undo: lennox-grubtheme disable --yes"
+}
+
+enable() {
+    [[ "${1:-}" == "--yes" ]] || { plan; echo; echo "Run again with --yes to do it."; return 1; }
+    [[ -f "$GRUB_DEFAULT_FILE" ]] || { echo "No /etc/default/grub: this laptop does not boot with GRUB."; return 1; }
+    [[ -f "$BACKUP" ]] || $SUDO cp "$GRUB_DEFAULT_FILE" "$BACKUP"
+    local tmp; tmp="$(mktemp -d)"
+    make_theme "$tmp/lennox" || { echo "Painting the theme failed (ImageMagick missing?)"; return 1; }
+    $SUDO mkdir -p "$GRUB_DIR/themes"
+    $SUDO rm -rf "$THEME_DIR"
+    $SUDO cp -r "$tmp/lennox" "$THEME_DIR"; rm -rf "$tmp"
+    set_var GRUB_THEME "$THEME_TXT"
+    set_var GRUB_GFXMODE auto
+    set_var GRUB_TIMEOUT_STYLE menu
+    set_var GRUB_DISTRIBUTOR Lennox
+    local t; t="$(get_var GRUB_TIMEOUT)"
+    [[ "$t" =~ ^[0-9]+$ ]] && (( t > 0 )) || set_var GRUB_TIMEOUT 5
+    if ! command -v os-prober >/dev/null && [[ -z "$ROOT" ]]; then
+        $SUDO pacman -S --needed --noconfirm os-prober >/dev/null 2>&1 || echo "Could not install os-prober: Windows may not be listed."
+    fi
+    set_var GRUB_DISABLE_OS_PROBER false
+    grep -qE '^GRUB_TERMINAL_OUTPUT=.*console' "$GRUB_DEFAULT_FILE" && comment_var GRUB_TERMINAL_OUTPUT
+    echo "Lennox theme installed."
+    rebuild_menu
+}
+
+restyle() {
+    theme_on || { echo "The Lennox boot theme is off (lennox-grubtheme enable --yes)."; return 1; }
+    local tmp; tmp="$(mktemp -d)"
+    make_theme "$tmp/lennox" && $SUDO cp -r "$tmp/lennox/." "$THEME_DIR/" && echo "Boot menu repainted in $(accent)."
+    rm -rf "$tmp"
+}
+
+disable() {
+    [[ "${1:-}" == "--yes" ]] || { echo "This puts /etc/default/grub back from $BACKUP and removes the theme. Add --yes."; return 1; }
+    if [[ -f "$BACKUP" ]]; then
+        $SUDO cp "$BACKUP" "$GRUB_DEFAULT_FILE" && $SUDO rm -f "$BACKUP"
+    else
+        local tmp; tmp="$(mktemp)"
+        grep -v -E '^GRUB_THEME=' "$GRUB_DEFAULT_FILE" > "$tmp" && $SUDO cp "$tmp" "$GRUB_DEFAULT_FILE"; rm -f "$tmp"
+    fi
+    $SUDO rm -rf "$THEME_DIR"
+    echo "Theme removed."
+    rebuild_menu
+}
+
+preview() {   # a picture of the menu: the background, the panel, three entries with icons, the first one chosen
+    local out="${1:-lennox-boot-preview.png}" tmp font fontb acc
+    tmp="$(mktemp -d)"; acc="$(accent)"; font="$(font_file Regular)"; fontb="$(font_file Bold)"
+    make_theme "$tmp/t" || return 1
+    local y=410 i=0 label icon
+    cp "$tmp/t/background.png" "$tmp/p.png"
+    for entry in "Lennox|lennox" "Advanced options for Lennox|lennox" "Windows Boot Manager|windows" "Memory test (memtest86+)|memtest86" "UEFI Firmware Settings|efi"; do
+        label="${entry%%|*}"; icon="${entry##*|}"
+        if (( i == 0 )); then
+            im "$tmp/p.png" \( "$tmp/t/select_w.png" \( "$tmp/t/select_c.png" -resize 672x56! \) "$tmp/t/select_e.png" +append \) \
+                -geometry +596+$y -composite \( "$tmp/t/icons/$icon.png" -resize 32x32 \) \
+                -geometry +620+$((y + 12)) -composite -font "${fontb:-$font}" -pointsize 24 -fill '#ffffff' \
+                -annotate +672+$((y + 37)) "$label" "$tmp/q.png" && mv "$tmp/q.png" "$tmp/p.png"
+        else
+            im "$tmp/p.png" \( "$tmp/t/icons/$icon.png" -resize 32x32 \) -geometry +620+$((y + 12)) -composite \
+                -font "$font" -pointsize 24 -fill '#c9d1f2' -annotate +672+$((y + 37)) "$label" "$tmp/q.png" && mv "$tmp/q.png" "$tmp/p.png"
+        fi
+        y=$((y + 66)); i=$((i + 1))
+    done
+    im "$tmp/p.png" -font "$font" -pointsize 18 -fill "$acc" -gravity north -annotate +0+910 'Starting the first entry in 5 s' \
+        -fill '#7d86ad' -annotate +0+962 'Up / Down to choose     Enter to start     E to edit' "$out"
+    rm -rf "$tmp"
+    [[ -s "$out" ]] && echo "Preview: $out"
+}
+
+case "${1:-status}" in
+    status) status ;;
+    plan) plan ;;
+    enable) enable "${2:-}" ;;
+    restyle) restyle ;;
+    disable) disable "${2:-}" ;;
+    preview) preview "${2:-}" ;;
+    make) make_theme "${2:?folder}" ;;    # the files only, into a folder (for tests)
+    *) echo "usage: lennox-grubtheme status | plan | enable --yes | restyle | disable --yes | preview FILE"; exit 2 ;;
+esac

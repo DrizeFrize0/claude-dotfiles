@@ -121,6 +121,7 @@ end
 -- Ask Claude from anywhere, a quick game, and a few hidden surprises
 hl.bind(key("SHIFT + A"), run("lennox-ask"), { description = "Ask Claude" })
 hl.bind(key("SHIFT + G"), run("lennox-minigame menu"), { description = "A quick game (snake, flappy)" })
+hl.bind(key("CTRL + G"), run("lennox-gamehub"), { description = "Games: all my games (Fortnite, Steam, Minecraft)" })
 hl.bind(key("CTRL + SHIFT + C"), run("lennox-egg cat"), { description = "A surprise" })
 hl.bind(key("CTRL + SHIFT + R"), run("lennox-egg rain"), { description = "A surprise" })
 hl.bind(key("CTRL + SHIFT + S"), run("lennox-egg stars"), { description = "A surprise" })

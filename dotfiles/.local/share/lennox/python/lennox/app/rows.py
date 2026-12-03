@@ -107,6 +107,7 @@ def button_row(title, subtitle, button_label, callback, icon=None, suggested=Fal
         button.add_css_class("suggested-action")
     button.connect("clicked", lambda _b: callback())
     row.add_suffix(button)
+    row.button = button
     if icon:
         row.add_prefix(Gtk.Image.new_from_icon_name(icon))
     return row

@@ -3,6 +3,18 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.0.0 · 2026-12-03 · Lennox 3: Fortnite, Games, and a new look from the first second
+
+- Fortnite on Linux (beta): new lennox-fortnite. check shows every requirement in plain words (Secure Boot, TPM, the signed anti-cheat kernel, the launcher) and the next step. setup does one step per run and tells you what comes after, including the two BIOS visits. It uses CachyOS's signed EAC kernel and boot entry, so your normal Lennox and Windows boots stay as they are. play restarts into the Fortnite boot and opens Epic's launcher there. cloud opens GeForce NOW or Xbox Cloud Gaming when you just want to play now. Guide: docs/FORTNITE.md. Get your BitLocker recovery key first.
+- Games: a new app with every game you have in one window. Fortnite sits on top with its status and the right button (play, restart and play, or set up). Below are your Steam games with their cover art, your Minecraft instances and your Epic games from Heroic, recently played first. Type to search, Enter plays. SUPER + CTRL + G, or Games in the app list.
+- The boot menu has the Lennox look: a dark sky with an eclipse in your colors, a glass panel and icons for Lennox, Arch, Windows and the firmware. Windows is now listed in it. lennox-grubtheme restyle repaints it after you change colors, disable puts the old menu back.
+- The login screen glows: twinkling stars, a soft halo in your color around the card, the Lennox mark, and a warning when Caps Lock is on.
+- New sound packs: Arcade (8-bit, like an old console) and Aurora (airy chimes). New sounds for unlocking, trophies, game mode on and off, and low battery. A new switch for the fun ones (trophies and game mode).
+- Six new color themes: Storm, Ember, Nebula, Arctic, Mint and Mocha. Two new looks: Arena (for gaming: sharp corners, a moving border, no blur for more FPS, arcade sounds) and Aurora (soft glowing glass with airy chimes).
+- New Settings page, Features: turn off what you do not use. The background helpers (phone link, game clips, daily care, automatic profiles, game profiles) now only run while they are on, and the page shows how much memory they use. Slim mode turns every extra off at once and one click brings it all back. Also lennox-features slim and unslim.
+- Base apps: Papers (PDFs), File Roller (zip and rar), Disks (USB drives), Disk Usage, Amberol (music), Snapshot (the webcam) and OnlyOffice (Word, PowerPoint and Excel files), each set to open its kind of file.
+- The tour has a games page, the game clips watcher stops for good when clips are off, and the welcome animation has its own switch.
+
 ## 2.3.0 · 2026-11-10 · Safe, fixed, and a little tour
 
 - Restore points: lennox upgrade now takes a system restore point first. New lennox-safety: snap (a restore point now), list, and undo (takes back what the last update changed, after you type UNDO). The boot menu still starts from any restore point.

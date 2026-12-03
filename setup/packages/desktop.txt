@@ -52,6 +52,13 @@ qt6ct
 kitty
 nautilus
 loupe
+# Base apps: PDFs, zip/rar files, USB drives and disks, what fills the disk, music, the webcam
+papers
+file-roller
+gnome-disk-utility
+baobab
+amberol
+snapshot
 mpv
 gnome-calculator
 gnome-text-editor

@@ -54,6 +54,14 @@ ACTIONS = [
     ("Health check in a terminal", "emblem-ok-symbolic", "kitty --hold lennox-doctor"),
     ("Network check (why won't a site open?)", "network-wired-symbolic", "kitty --hold lennox-net check"),
     ("Encrypted DNS on (fixes sites the network's DNS blocks)", "security-high-symbolic", "kitty --hold lennox-securedns on"),
+    ("Games: all my games in one window", "applications-games-symbolic", "lennox-gamehub"),
+    ("Play Fortnite", "input-gaming-symbolic", "kitty --hold lennox-fortnite play"),
+    ("Fortnite: check if this laptop is ready", "emblem-ok-symbolic", "kitty --hold lennox-fortnite check"),
+    ("Fortnite: set up the next step", "emblem-system-symbolic", "kitty --hold lennox-fortnite setup"),
+    ("Fortnite in the cloud (GeForce NOW / Xbox)", "weather-overcast-symbolic", "lennox-fortnite cloud"),
+    ("Boot menu: Lennox look on", "preferences-desktop-theme-symbolic", "kitty --hold lennox-grubtheme enable --yes"),
+    ("Boot menu: repaint in my colors", "applications-graphics-symbolic", "kitty --hold lennox-grubtheme restyle"),
+    ("Restart into Windows", "system-reboot-symbolic", "kitty --hold lennox-fortnite windows"),
     ("Fix what's broken (blocked sites, full disk, stopped bar)", "tools-symbolic", "kitty --hold lennox-heal fix"),
     ("Restore point now (system snapshot)", "document-save-symbolic", "kitty --hold lennox-safety snap"),
     ("Undo the last update", "edit-undo-symbolic", "kitty --hold lennox-safety undo"),
@@ -77,7 +85,7 @@ BAR_STYLES = [("lennox", "Islands"), ("lennox-line", "Line"), ("lennox-aurora", 
               ("modern", "ML4W Modern"), ("glass", "ML4W Glass"), ("minimal", "ML4W Minimal")]
 
 SOUND_PACKS = [("soft", "Soft (marimba)"), ("glass", "Glass (bells)"), ("pop", "Pop (bubbles)"),
-               ("freedesktop", "Classic")]
+               ("arcade", "Arcade (8-bit)"), ("aurora", "Aurora (airy chimes)"), ("freedesktop", "Classic")]
 
 
 def settings_pages(path=os.path.join(HERE, "app", "main.py")):

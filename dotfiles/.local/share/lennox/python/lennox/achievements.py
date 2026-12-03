@@ -107,6 +107,11 @@ def check():
         for t in new:
             sh.notify(f"Trophy: {t['title']}", t["text"], "starred-symbolic")
             sh.island("starred-symbolic", f"Trophy: {t['title']}", 5)
+        try:
+            from . import sounds
+            sounds.play("trophy")
+        except (OSError, KeyError):
+            pass
     return [t["title"] for t in new]
 
 

@@ -39,7 +39,7 @@ check(all(p["title"] and p["body"] for p in pg), "every page has a title and tex
 for p in pg:
     if p["action"]:
         cmd = p["action"][1].split()[0]
-        check(cmd in ("lennox-palette", "lennox-settings", "kitty"), f"{p['id']}: the button runs a Lennox command")
+        check(cmd in ("lennox-palette", "lennox-settings", "lennox-gamehub", "kitty"), f"{p['id']}: the button runs a Lennox command")
 
 check(not TR.seen_tour(), "not seen at first")
 TR.mark_done()

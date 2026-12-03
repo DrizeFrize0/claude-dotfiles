@@ -70,13 +70,17 @@ All shortcuts: [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 | Dashboard and desktop widgets | Python + GTK4 + gtk4-layer-shell |
 | Dock | nwg-dock-hyprland |
 | Colors | matugen (Material You from the wallpaper), `awww` for wallpapers |
-| Login | SDDM with the ML4W theme, showing your wallpaper |
+| Login | SDDM, Lennox's own theme: your blurred wallpaper, stars, a glowing card, Caps Lock warning |
+| Boot menu | GRUB with the Lennox look in your colors, Windows listed (`lennox-grubtheme`) |
 | Terminal | kitty + zsh + Oh My Posh, fastfetch |
-| Apps | Zen Browser, Nautilus, Vesktop, Steam, Prism Launcher, VS Code, IntelliJ |
+| Apps | Zen Browser, Nautilus, Papers, File Roller, Disks, Amberol, Snapshot, OnlyOffice, Vesktop, Steam, Prism Launcher, VS Code, IntelliJ |
 | Bar extras | Temperatures with a live tooltip (`lennox-sysmon`), AI coding spend with a monthly budget (`lennox-aispend`, needs `codeburn`) |
 | Clock & island | Clock app (timers, alarms, stopwatch, reminders, world clock) and a dynamic island under the bar (`lennox-clock`) |
+| Fortnite | Fortnite on Linux (beta) through CachyOS's signed anti-cheat boot, set up step by step (`lennox-fortnite`, see [docs/FORTNITE.md](docs/FORTNITE.md)) |
+| Games | `SUPER + CTRL + G`: every game in one window, Fortnite on top, Steam covers, Minecraft and Epic (`lennox-gamehub`) |
+| Features | Settings > Features: turn off what you don't use, background helpers only run while on, slim mode (`lennox-features`) |
 | Gaming | Game Center in Settings: clips with a vertical TikTok copy (`lennox-clips`, `SUPER + ALT + R`), performance modes (`lennox-perf`), FPS overlay (MangoHud), Minecraft server in the bar (`lennox-mcserver`) |
-| Sound effects | Soft UI sounds for notifications, volume, screenshots, charging, devices and locking (`lennox-sound-fx`) |
+| Sound effects | Five packs (soft, glass, pop, arcade, aurora) for notifications, volume, screenshots, charging, devices, locking, trophies, game mode and low battery (`lennox-sound-fx`) |
 | Live wallpapers | Videos as wallpaper (mpvpaper), paused in games, fullscreen, on the lock screen and on battery (`lennox-livewall`) |
 | Lock screen | Music, next alarm, weather, phone battery and server players on the lock screen (`lennox-lockinfo`) |
 | Copy text | `SUPER + SHIFT + O`: drag a box around any text on screen and it lands in your clipboard, English and Arabic (`lennox-ocr`) |

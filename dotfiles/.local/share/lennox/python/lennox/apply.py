@@ -559,6 +559,12 @@ def apply_overlays(s, reload=True):
         spawn([os.path.join(BIN, "lennox-musiccolors"), "sync"])
 
 
+def apply_features(s, reload=True):
+    """Background helpers start or stop with their feature (lennox-features sync)."""
+    if reload and in_session():
+        spawn([os.path.join(BIN, "lennox-features"), "sync"])
+
+
 def apply_seasons(s, reload=True):
     if reload and in_session():
         spawn([os.path.join(BIN, "lennox-seasons"), "check"])
@@ -569,6 +575,7 @@ PARTS = {
     "fan": apply_fan,
     "overlays": apply_overlays,
     "seasons": apply_seasons,
+    "features": apply_features,
     "hypr": apply_hypr,
     "idle": apply_idle,
     "night": apply_night,

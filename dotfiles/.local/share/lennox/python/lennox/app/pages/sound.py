@@ -184,14 +184,15 @@ class Page:
         fx.add(rows.switch_row(ctx.store, "sounds.enabled", "Sound effects"))
         fx.add(rows.combo_row(ctx.store, "sounds.pack", "Sound pack",
                               [("soft", "Soft: warm marimba"), ("glass", "Glass: small bells"),
-                               ("pop", "Pop: bubbly"), ("freedesktop", "Classic (system sounds)")],
+                               ("pop", "Pop: bubbly"), ("arcade", "Arcade: 8-bit, like an old console"),
+                               ("aurora", "Aurora: airy, slow chimes"), ("freedesktop", "Classic (system sounds)")],
                               "Made on your laptop the first time they play"))
         fx.add(rows.spin_row(ctx.store, "sounds.volume", "Master volume", "How loud every effect is (alarms and timers keep their own)",
                              lower=0, upper=100, step=10))
         for key, title in (("notifications", "Notifications"), ("volume_keys", "Volume keys"),
                            ("screenshots", "Screenshots"), ("power", "Plugging in and unplugging"),
-                           ("devices", "Bluetooth devices connecting"), ("lock", "Locking the screen"),
-                           ("login", "Logging in")):
+                           ("devices", "Bluetooth devices connecting"), ("lock", "Locking and unlocking"),
+                           ("login", "Logging in"), ("fun", "Trophies and game mode")):
             fx.add(rows.switch_row(ctx.store, f"sounds.{key}", title))
         fx.add(rows.button_row("Try it", None, "Play", lambda: run_async([lennox_bin("lennox-sound-fx"), "notification"]),
                                "audio-volume-high-symbolic"))

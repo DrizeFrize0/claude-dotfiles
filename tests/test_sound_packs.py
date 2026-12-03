@@ -49,7 +49,16 @@ class PackTest(unittest.TestCase):
 
     def test_setting(self):
         self.assertEqual(S.DEFAULTS["sounds"]["pack"], "soft")
-        self.assertEqual(S.CHOICES[("sounds", "pack")], ["soft", "glass", "pop", "freedesktop"])
+        self.assertEqual(S.CHOICES[("sounds", "pack")], list(sounds.PACKS))
+        self.assertTrue(all(S.DEFAULTS["sounds"].get(switch) is not None for _, switch in sounds.EVENTS.values()),
+                        "every event has its on/off switch")
+
+    def test_arcade_is_square(self):
+        # a square wave is "full": its average loudness is close to its peak, unlike the marimba's sine
+        def fullness(d):
+            d = d[100:4000]
+            return (sum(x * x for x in d) / len(d)) ** 0.5 / max(abs(x) for x in d)
+        self.assertGreater(fullness(self.read("arcade", "notification")), fullness(self.read("soft", "notification")) + 0.1)
 
 
 if __name__ == "__main__":

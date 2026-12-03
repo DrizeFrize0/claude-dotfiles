@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Games
+GenericName=Game library
+Comment=All your games in one place: Fortnite, Steam, Minecraft and Epic
+Exec=lennox-gamehub
+Icon=applications-games
+Terminal=false
+Categories=Game;
+Keywords=fortnite;steam;minecraft;epic;heroic;play;library;

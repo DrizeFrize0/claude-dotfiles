@@ -284,7 +284,7 @@ install_aur() {
 install_flatpaks() {
     step "Flatpak apps (updated automatically with the system)"
     sudo flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
-        || { warn "Could not add Flathub. Zen Browser / Vesktop skipped."; return 0; }
+        || { warn "Could not add Flathub. Zen Browser, OnlyOffice and Vesktop skipped."; return 0; }
     local id pack ids=()
     while read -r id pack; do
         [[ -z "$id" || "$id" == \#* ]] && continue
@@ -509,6 +509,20 @@ setup_sddm() {
     fi
 }
 
+setup_grubtheme() {
+    # Lennox 3.0: the themed GRUB menu (night sky, glass panel, icons, Windows listed). Only with GRUB.
+    [[ "$BOOTLOADER" == "grub" && -f /etc/default/grub ]] || return 0
+    step "Boot menu look (GRUB)"
+    local tool="$DOTFILES/.local/bin/lennox-grubtheme"
+    if grep -q '^GRUB_THEME="/boot/grub/themes/lennox/theme.txt"' /etc/default/grub; then
+        bash "$tool" restyle >/dev/null 2>&1 && ok "Boot menu repainted in your colors"
+    elif bash "$tool" enable --yes >/dev/null 2>&1; then
+        ok "Lennox boot menu on (undo: lennox-grubtheme disable --yes)"
+    else
+        warn "Could not theme the boot menu; it keeps its old look (try: lennox-grubtheme enable --yes)"
+    fi
+}
+
 enable_services() {
     step "Services"
     local dm
@@ -703,6 +717,13 @@ personalize() {
     xdg-mime default org.gnome.Loupe.desktop image/png image/jpeg image/webp image/gif 2>/dev/null
     xdg-mime default mpv.desktop video/mp4 video/x-matroska video/webm 2>/dev/null
     xdg-mime default org.gnome.TextEditor.desktop text/plain 2>/dev/null
+    xdg-mime default org.gnome.Papers.desktop application/pdf 2>/dev/null
+    xdg-mime default org.gnome.FileRoller.desktop application/zip application/x-7z-compressed application/vnd.rar \
+        application/x-tar application/x-compressed-tar 2>/dev/null
+    xdg-mime default io.bassi.Amberol.desktop audio/mpeg audio/flac audio/ogg audio/x-wav audio/mp4 2>/dev/null
+    xdg-mime default org.onlyoffice.desktopeditors.desktop application/vnd.openxmlformats-officedocument.wordprocessingml.document \
+        application/vnd.openxmlformats-officedocument.presentationml.presentation \
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet 2>/dev/null
     xdg-user-dirs-update 2>/dev/null
 
     # Minecraft (Prism Launcher) on the GTX 1650
@@ -792,6 +813,7 @@ if [[ "$MODE" == "update" ]]; then
     setup_thermal
     setup_care
     install_dotfiles
+    setup_grubtheme
     build_fast
     build_browser
     restore_backup
@@ -829,5 +851,6 @@ download_wallpapers
 setup_shell
 personalize
 first_theme
+setup_grubtheme
 "$HOME/.local/bin/lennox-whatsnew" seen       # a fresh install has nothing "new" to announce
 summary

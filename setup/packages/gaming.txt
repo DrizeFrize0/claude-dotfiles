@@ -5,3 +5,4 @@ gamemode
 lib32-gamemode
 mangohud
 lib32-mangohud
+fuse2

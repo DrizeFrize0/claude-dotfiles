@@ -63,10 +63,9 @@ setsid -f lennox-powerauto watch >/dev/null 2>&1 </dev/null
 # A warning if the disk reports errors or went read-only
 setsid -f lennox-disk watch >/dev/null 2>&1 </dev/null
 setsid -f lennox-heal watch >/dev/null 2>&1 </dev/null
-# Game clips: the recorder runs while a game is open
-setsid -f lennox-clips watch >/dev/null 2>&1
-# Phone link (KDE Connect): phones find this PC as soon as you log in
-[[ -x /usr/lib/kdeconnectd ]] && ! pgrep -x kdeconnectd >/dev/null && setsid -f /usr/lib/kdeconnectd >/dev/null 2>&1 </dev/null
+# Helpers that only run while their feature is on (Lennox Settings > Features): game clips, the phone link,
+# daily care, automatic profiles and game profiles
+lennox-features sync >/dev/null 2>&1
 
 # Desktop widgets and the dashboard (one process; it refuses to run twice)
 setsid -f lennox-widgets >/dev/null 2>&1 </dev/null
@@ -94,16 +93,10 @@ fi
 
 # Tell you about updates a minute after login (installs happen automatically)
 (sleep 60 && lennox-updates notify) &
-# Per-game settings: each game's own performance mode, notifications and night light
-setsid -f lennox-gameprofile watch >/dev/null 2>&1 </dev/null
-# Daily care: water reminder, heat alerts, prayer times (each has its own switch)
-setsid -f lennox-care watch >/dev/null 2>&1 </dev/null
-# Profiles by Wi-Fi network or time of day (off until you add rules in Settings > Extras)
-setsid -f lennox-autoprofile watch >/dev/null 2>&1 </dev/null
 # Desktop extras that are switched on: the pet, the music wallpaper, cursor effects
 (sleep 5 && lennox-pet sync; lennox-visualizer sync; lennox-cursorfx sync; lennox-musiccolors sync; lennox-corners sync) >/dev/null 2>&1 &
 # The welcome animation (a few seconds of stars and your name), then the hello below
-(sleep 1 && lennox-login-anim) >/dev/null 2>&1 &
+[[ "$(lennox-get features.login_animation)" != "false" ]] && { (sleep 1 && lennox-login-anim) >/dev/null 2>&1 & }
 # A friendly hello once the desktop is up (Lennox Settings > Daily care)
 (sleep 15 && lennox-greeting show) >/dev/null 2>&1 &
 # The login sound (off unless turned on in Lennox Settings > Sound)

@@ -17,7 +17,7 @@ case "${1:-}" in
         command -v rbw >/dev/null && rbw unlocked >/dev/null 2>&1 && rbw lock >/dev/null 2>&1
         if ! pidof hyprlock >/dev/null; then
             lennox-sound-fx lock &
-            setsid -f hyprlock >/dev/null 2>&1
+            setsid -f sh -c 'hyprlock; "$HOME/.local/bin/lennox-sound-fx" unlock' >/dev/null 2>&1
         fi
         ;;
     suspend)

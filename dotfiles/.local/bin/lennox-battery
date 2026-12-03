@@ -82,10 +82,12 @@ while true; do
         if (( capacity <= critical )) && ! $warned_critical; then
             notify-send -a Lennox -u critical -i battery-caution "Battery almost empty" \
                 "${capacity}% left. Plug in now, or your laptop will turn off."
+            lennox-sound-fx battery >/dev/null 2>&1 &
             warned_critical=true
             warned_low=true
         elif (( capacity <= low )) && ! $warned_low; then
             notify-send -a Lennox -i battery-low "Battery low" "${capacity}% left."
+            lennox-sound-fx battery >/dev/null 2>&1 &
             warned_low=true
         fi
     fi

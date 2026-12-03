@@ -125,7 +125,7 @@ case "${1:-status}" in
         while sleep 5; do
             case "$(get mode)" in
                 always) want=true ;;
-                off) want=false ;;
+                off) running && stop; exit 0 ;;        # off: stop and leave (lennox-features starts it again)
                 *) if gaming; then want=true; idle=0; else want=false; fi ;;
             esac
             if [[ "$want" == true ]]; then

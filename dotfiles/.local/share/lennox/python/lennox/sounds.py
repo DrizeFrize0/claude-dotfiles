@@ -1,12 +1,14 @@
 """UI sounds: soft sounds for notifications, volume keys, screenshots, plugging
-in, devices and the lock screen. Lennox Settings > Sound > Sound effects.
+in, devices, the lock screen, trophies, game mode and low battery.
+Lennox Settings > Sound > Sound effects.
 
     python3 -m lennox.sounds EVENT       play it (if that kind is on)
     python3 -m lennox.sounds list        the events
 
     python3 -m lennox.sounds make [PACK]   (re)build a sound pack
 
-Packs: "soft" (warm marimba, the default), "glass" (small bells), "pop" (bubbly) are
+Packs: "soft" (warm marimba, the default), "glass" (small bells), "pop" (bubbly),
+"arcade" (8-bit, like an old console) and "aurora" (airy, slow chimes) are
 synthesized on this machine the first time they are needed, in pure Python;
 "freedesktop" uses the system's sound theme (sound-theme-freedesktop).
 """
@@ -33,10 +35,15 @@ EVENTS = {
     "connect": ("device-added", "devices"),
     "disconnect": ("device-removed", "devices"),
     "lock": ("service-logout", "lock"),
+    "unlock": ("service-login", "lock"),
     "login": ("service-login", "login"),
+    "trophy": ("complete", "fun"),
+    "game-on": ("bell", "fun"),
+    "game-off": ("bell", "fun"),
+    "battery": ("battery-low", "power"),
 }
 GAP = 0.12            # holding a volume key doesn't make a buzz
-PACKS = ("soft", "glass", "pop", "freedesktop")
+PACKS = ("soft", "glass", "pop", "arcade", "aurora", "freedesktop")
 PACK_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "lennox", "sounds")
 RATE = 44100
 
@@ -52,6 +59,12 @@ MOTIFS = {
     "connect": [(5, 0.0, 0.3, 0.6), (12, 0.08, 0.5, 0.65)],
     "disconnect": [(12, 0.0, 0.3, 0.6), (5, 0.08, 0.5, 0.55)],
     "lock": [(0, 0.0, 0.6, 0.55), (-5, 0.12, 0.9, 0.5)],                   # low and calm, going down
+    "unlock": [(-5, 0.0, 0.4, 0.5), (0, 0.09, 0.4, 0.55), (7, 0.18, 0.7, 0.55)],  # the lock, backwards and brighter
+    "trophy": [(3, 0.0, 0.16, 0.6), (7, 0.08, 0.16, 0.6), (10, 0.16, 0.16, 0.65), (15, 0.24, 0.9, 0.8),
+               (22, 0.32, 0.8, 0.35)],                                    # a little fanfare: C E G C, and a sparkle
+    "game-on": [(3, 0.0, 0.1, 0.55), (10, 0.06, 0.1, 0.6), (15, 0.12, 0.1, 0.65), (22, 0.18, 0.45, 0.7)],  # power up
+    "game-off": [(15, 0.0, 0.12, 0.6), (10, 0.08, 0.12, 0.55), (3, 0.16, 0.5, 0.5)],
+    "battery": [(7, 0.0, 0.25, 0.6), (2, 0.16, 0.25, 0.6), (-3, 0.32, 0.6, 0.6)],  # three notes going down
     "login": [(-9, 0.0, 1.2, 0.45), (-5, 0.08, 1.2, 0.45), (-2, 0.16, 1.2, 0.45), (3, 0.24, 1.4, 0.5)],
 }
 
@@ -60,6 +73,10 @@ TIMBRES = {
     "soft": ([(1.0, 1.0, 7.0), (4.0, 0.25, 22.0), (9.2, 0.06, 40.0)], 0.004, 0.0),     # marimba
     "glass": ([(1.0, 0.8, 3.2), (2.76, 0.35, 5.0), (5.4, 0.18, 8.0), (8.93, 0.08, 12.0)], 0.002, 0.0),  # bell
     "pop": ([(1.0, 1.0, 14.0), (2.0, 0.2, 30.0)], 0.003, 0.45),                          # bubble: pitch slides up
+    # a square wave is its odd harmonics: the sound of an old console, with a quick fade
+    "arcade": ([(1.0, 1.0, 6.0), (3.0, 0.33, 6.0), (5.0, 0.2, 6.0), (7.0, 0.14, 7.0), (9.0, 0.11, 8.0)], 0.002, 0.0),
+    # airy: a slow swell, slightly detuned partials that shimmer against each other
+    "aurora": ([(1.0, 0.8, 2.6), (1.004, 0.5, 2.6), (2.0, 0.25, 4.0), (3.01, 0.1, 6.0)], 0.03, 0.0),
 }
 
 

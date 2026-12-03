@@ -40,6 +40,7 @@ case "$action" in
             lennox-focus stop --quiet >/dev/null 2>&1    # games and focus don't mix
             notify-send -a Lennox -i input-gaming -t 2500 "Game mode on" \
                 "Effects off, performance profile, notifications paused. SUPER + ALT + G to turn off."
+            lennox-sound-fx game-on >/dev/null 2>&1 &
             sleep 0.3
             swaync-client --dnd-on --skip-wait >/dev/null 2>&1
         else
@@ -53,6 +54,7 @@ case "$action" in
             have_ppd && powerprofilesctl set "${previous:-balanced}" 2>/dev/null
             swaync-client --dnd-off --skip-wait >/dev/null 2>&1
             notify-send -a Lennox -i input-gaming -t 2000 "Game mode off" "Effects are back."
+            lennox-sound-fx game-off >/dev/null 2>&1 &
         fi
         rm -f "$MODES/$name"
         ;;

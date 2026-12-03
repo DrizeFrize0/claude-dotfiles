@@ -45,6 +45,7 @@ PAGES = [
     ("apps", "Default Apps", "applications-system-symbolic", "apps"),
     ("updates", "Updates", "software-update-available-symbolic", "updates"),
     ("cleanup", "Cleanup", "user-trash-symbolic", "cleanup"),
+    ("features", "Features", "view-more-symbolic", "features"),
     ("safety", "Safety & Restore", "security-high-symbolic", "safety"),
     ("school", "School", "alarm-symbolic", "school"),
     ("backup", "Backup", "document-save-symbolic", "backup"),
@@ -62,7 +63,7 @@ GROUPS = [
     ("Look & feel", ["appearance", "wallpaper", "bar", "widgets"]),
     ("Devices", ["sound", "display", "input", "connections", "phone", "power", "graphics"]),
     ("Everyday", ["focus", "school", "care", "extras", "trophies", "night", "games", "store", "apps", "clipboard", "passwords"]),
-    ("Keep it safe", ["updates", "safety", "cleanup", "storage", "backup", "clockdate", "health"]),
+    ("Keep it safe", ["updates", "safety", "cleanup", "features", "storage", "backup", "clockdate", "health"]),
     ("Help", ["keybinds", "about"]),
 ]
 
@@ -91,13 +92,15 @@ KEYWORDS = {
     "storage": "disk space big files folders trash free",
     "clockdate": "date time zone clock 12 24 hour internet sync",
     "night": "night light bedtime sleep wind down warm blue light",
-    "games": "steam minecraft clips record fps overlay performance server mangohud",
+    "games": "fortnite epic anti-cheat eac secure boot steam minecraft clips record fps overlay performance server mangohud",
     "store": "apps install uninstall flathub aur pacman software discord chrome",
     "apps": "default browser terminal editor files",
     "clipboard": "copy paste history pinned snippets cliphist text image",
     "passwords": "bitwarden vault login autofill",
     "updates": "upgrade system packages arch news",
     "cleanup": "free space disk trash cache storage junk",
+    "features": "features slim lighter faster turn off unused remove disable memory ram battery background helpers "
+                "extras pet corners phone clips care profiles login animation",
     "backup": "restore reinstall save settings usb drive",
     "health": "doctor check problems fix troubleshoot",
     "keybinds": "keyboard shortcuts keys hotkeys",

@@ -28,6 +28,8 @@ Rectangle {
     property color outline: config.outline || "#899391"
     property color errorColor: config.error || "#ffb4ab"
     property bool clock24: String(config.clock24) !== "false"
+    // SDDM's keyboard object (missing in previews): warn before a wrong password, not after
+    property bool capsOn: typeof keyboard !== "undefined" && keyboard !== null && keyboard.capsLock === true
 
     function loadColors() {
         var xhr = new XMLHttpRequest()
@@ -128,6 +130,45 @@ Rectangle {
                 GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.55) }
             }
         }
+        // A sky of slow, twinkling stars (a few in your color), like the boot menu
+        Repeater {
+            model: 48
+            Rectangle {
+                x: (index * 0.6180339 % 1) * root.width
+                y: ((index * 9301 + 49297) % 233280) / 233280 * root.height * 0.75
+                width: 2 + index % 3; height: width; radius: width / 2
+                color: index % 4 === 0 ? root.primary : "white"
+                opacity: 0.12
+                SequentialAnimation on opacity {
+                    loops: Animation.Infinite
+                    PauseAnimation { duration: (index * 397) % 3000 }
+                    NumberAnimation { to: 0.75; duration: 1600 + (index * 131) % 1400; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 0.12; duration: 1600 + (index * 211) % 1400; easing.type: Easing.InOutSine }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ the Lennox mark (top left)
+    Row {
+        id: brand
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: 30
+        spacing: 12
+        opacity: bottom.opacity
+        Item {
+            width: 24; height: 24
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle { anchors.fill: parent; radius: 12; color: "transparent"; border.color: root.primary; border.width: 3 }
+            Rectangle { width: 8; height: 8; radius: 4; color: root.primary; x: 15; y: 1 }
+        }
+        Text {
+            text: "LENNOX"
+            color: root.onSurface
+            font.family: "Inter"; font.pixelSize: 15; font.weight: Font.Black; font.letterSpacing: 5
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 
     // ------------------------------------------------------------ the clock
@@ -197,6 +238,25 @@ Rectangle {
     }
 
     // ------------------------------------------------------------ the card
+    // A soft glow in your color behind the card
+    Rectangle {
+        id: glowShape
+        x: card.x; y: card.y; width: card.width; height: card.height
+        radius: card.radius
+        color: root.primary
+        visible: false
+        layer.enabled: true
+    }
+    MultiEffect {
+        source: glowShape
+        x: card.x; y: card.y; width: card.width; height: card.height
+        scale: card.scale
+        blurEnabled: true
+        blur: 1.0
+        blurMax: 64
+        autoPaddingEnabled: true
+        opacity: card.opacity * 0.3
+    }
     Rectangle {
         id: card
         width: Math.min(420, root.width - 48)
@@ -323,6 +383,14 @@ Rectangle {
                 font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium
                 text: ""
                 visible: text.length > 0
+            }
+            Text {
+                id: caps
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: root.primary
+                font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium
+                text: "⇪  Caps Lock is on"
+                visible: root.capsOn && !error.visible
             }
         }
     }

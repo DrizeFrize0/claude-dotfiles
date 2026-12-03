@@ -172,14 +172,15 @@ DEFAULTS = {
     "sounds": {
         "enabled": True,               # UI sounds (Lennox Settings > Sound > Sound effects)
         "volume": 40,                  # the master volume for every effect, gentle by default
-        "pack": "soft",                # soft (marimba) | glass (bells) | pop (bubbles) | freedesktop
+        "pack": "soft",                # soft (marimba) | glass (bells) | pop (bubbles) | arcade (8-bit) | aurora | freedesktop
         "notifications": True,         # not in Do not disturb, focus or game mode
         "volume_keys": False,
         "screenshots": False,
         "power": True,                 # plugging in / unplugging the charger
         "devices": False,              # Bluetooth devices connecting
-        "lock": True,
+        "lock": True,                  # locking and unlocking
         "login": False,
+        "fun": True,                   # trophies and game mode
     },
     "seasons": {
         "on": False,                   # colors and wallpaper follow the occasions below
@@ -227,6 +228,11 @@ DEFAULTS = {
         "dns": "auto",                 # auto (what the network hands out) | fastest | cloudflare | google | quad9
     },
     "auto": {"on": False},             # profiles by Wi-Fi network or time of day (Settings > Extras)
+    "features": {                      # Lennox Settings > Features (and `lennox-features slim`)
+        "phone": True,                 # the phone link helper (KDE Connect) runs in the background
+        "game_profiles": True,         # each game's own settings, applied when it opens
+        "login_animation": True,       # stars and your name for a few seconds after login
+    },
     "browser": {
         "clear_cookies": False,        # Lennox Browser: wipe these every time it starts (Settings > Extras)
         "clear_history": False,
@@ -357,7 +363,7 @@ CHOICES = {
     ("widgets", "temperature_unit"): ["celsius", "fahrenheit"],
     ("clips", "mode"): ["gaming", "always", "off"],
     ("widgets", "island_place"): ["bar", "below"],
-    ("sounds", "pack"): ["soft", "glass", "pop", "freedesktop"],
+    ("sounds", "pack"): ["soft", "glass", "pop", "arcade", "aurora", "freedesktop"],
     ("lockscreen", "style"): ["expressive", "classic"],
     ("profile", "picture"): ["initials", "cat", "orbit", "palm", "blocky", "custom"],
     ("games", "overlay"): ["hidden", "shown"],
@@ -441,6 +447,12 @@ THEMES = {
     "lavender": ("Lavender", "#9d7cd8", None),
     "midnight": ("Midnight", "#3d4f9c", None),
     "graphite": ("Graphite", "#7a7a7a", "scheme-monochrome"),
+    "storm": ("Storm", "#5b6cff", "scheme-vibrant"),
+    "ember": ("Ember", "#ff5a36", "scheme-vibrant"),
+    "nebula": ("Nebula", "#b04ce0", "scheme-expressive"),
+    "arctic": ("Arctic", "#7cc8e8", None),
+    "mint": ("Mint", "#3ddc97", None),
+    "mocha": ("Mocha", "#a47551", "scheme-neutral"),
 }
 CHOICES[("appearance", "theme")] = list(THEMES)
 
@@ -477,6 +489,17 @@ LOOKS = {
         "appearance.border_style": "solid", "appearance.blur": False, "appearance.shadow": False,
         "appearance.inactive_opacity": 1.0, "appearance.animations": "fast",
         "appearance.terminal_opacity": 1.0, "bar.style": "lennox-line"})),
+    "arena": ("Arena", "For gaming: sharp corners, a moving border, punchy colors, arcade sounds, no blur (more FPS)",
+              dict(_BASE_LOOK, **{
+                  "appearance.color_scheme": "scheme-vibrant", "appearance.border_style": "animated",
+                  "appearance.border_size": 3, "appearance.rounding": 6, "appearance.gaps_in": 5,
+                  "appearance.gaps_out": 10, "appearance.blur": False, "appearance.inactive_opacity": 1.0,
+                  "appearance.animations": "fast", "appearance.terminal_opacity": 0.92, "bar.style": "lennox-mecha",
+                  "sounds.pack": "arcade"})),
+    "aurora": ("Aurora", "Soft glowing glass, the aurora bar, airy chimes", dict(_BASE_LOOK, **{
+        "appearance.color_scheme": "scheme-expressive", "appearance.rounding": 20, "appearance.blur_size": 6,
+        "appearance.gaps_in": 10, "appearance.gaps_out": 18, "appearance.animations": "expressive",
+        "appearance.terminal_opacity": 0.75, "bar.style": "lennox-aurora", "sounds.pack": "aurora"})),
     "ml4w": ("ML4W Classic", "The original ML4W style, if you miss it", dict(_BASE_LOOK, **{
         "appearance.rounding": 10, "appearance.gaps_in": 10, "appearance.gaps_out": 16,
         "appearance.blur_size": 4, "bar.style": "modern"})),
@@ -512,6 +535,10 @@ APPLY_PARTS = {
     "cursorfx": ["overlays", "hypr"],
     "seasons": ["seasons"],
     "downloads": ["bar"],
+    "features": ["features"],
+    "clips": ["features"],
+    "care": ["features"],
+    "auto": ["features"],
 }
 THEME_KEYS = {"appearance.color_mode", "appearance.color_scheme", "appearance.theme"}
 

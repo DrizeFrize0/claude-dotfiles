@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Games: every game you have in one window, Fortnite at the top.
+#   lennox-gamehub | lennox-gamehub list | lennox-gamehub play ID
+PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.gamehub "$@"

@@ -26,7 +26,28 @@ class Page:
         store = ctx.store
         page = Adw.PreferencesPage()
 
+        # Fortnite first: Epic's anti-cheat came to Linux (beta, December 2026)
+        self.fn_group = Adw.PreferencesGroup(
+            title="Fortnite",
+            description="Epic's anti-cheat runs Fortnite on Linux when the boot is locked down (Secure Boot, TPM, a signed "
+                        "kernel). Lennox sets that up as a separate Fortnite boot entry; your normal Lennox and Windows "
+                        "stay as they are.")
+        self.fn_status = rows.info_row("Status", "Checking…")
+        self.fn_group.add(self.fn_status)
+        self.fn_rows = []
+        self.fn_group.add(rows.button_row("Play Fortnite", "Restarts into the Fortnite boot if needed", "Play",
+                                          lambda: self._fn_terminal("play"), "media-playback-start-symbolic", suggested=True))
+        self.fn_group.add(rows.button_row("Set up, next step", "Run again after each restart; it says what is left", "Next step",
+                                          lambda: self._fn_terminal("setup"), "emblem-system-symbolic"))
+        self.fn_group.add(rows.button_row("Play in the cloud", "GeForce NOW or Xbox Cloud: no setup needed", "Open",
+                                          lambda: run_async([lennox_bin("lennox-fortnite"), "cloud"]), "weather-overcast-symbolic"))
+        self.fn_group.add(rows.button_row("Restart into Windows", "Once; Lennox stays the default", "Restart…",
+                                          lambda: self._fn_terminal("windows"), "system-reboot-symbolic"))
+        page.add(self.fn_group)
+
         play = Adw.PreferencesGroup(title="Play")
+        play.add(rows.link_row("All my games", "Fortnite, Steam, Minecraft and Epic in one window (SUPER + CTRL + G)",
+                               lambda: launch([lennox_bin("lennox-gamehub")]), "applications-games"))
         found = False
         for command, title, subtitle, icon in LAUNCHERS:
             if have(command):
@@ -211,7 +232,26 @@ class Page:
         GP.save([p for p in GP.load() if p["match"] != match])
         self._changed("Removed")
 
+    def _fn_terminal(self, what):
+        launch(["kitty", "--class", "lennox-floating", "--title", "Fortnite", "--hold", lennox_bin("lennox-fortnite"), what])
+
+    def _fn_got(self, ok, out, _err):
+        try:
+            data = json.loads(out)
+        except ValueError:
+            return
+        self.fn_status.value_label.set_label(data.get("line", ""))
+        for row in self.fn_rows:
+            self.fn_group.remove(row)
+        self.fn_rows = []
+        for item in data.get("checks", []):
+            row = Adw.ActionRow(title=("✓  " if item["ok"] else "✗  ") + item["title"],
+                                subtitle=GLib.markup_escape_text(item["now"] if item["ok"] else item["fix"]))
+            self.fn_group.add(row)
+            self.fn_rows.append(row)
+
     def refresh(self):
+        run_async([lennox_bin("lennox-fortnite"), "check", "--json"], self._fn_got)
         self._refresh_profiles()
         run_async([lennox_bin("lennox-clips"), "status"],
                   lambda ok, out, _e: self.clip_status.value_label.set_label(

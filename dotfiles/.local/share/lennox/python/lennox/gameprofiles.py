@@ -90,7 +90,7 @@ def match_client(clients, profiles):
 # ---------------------------------------------------------------- game mode by itself
 
 # Window classes (lower case, "starts with" or "contains") that mean "this is a game"
-GAME_START = ("steam_app_", "gamescope", "minecraft", "net.minecraft", "com.mojang", "lunarclient", "lunar client",
+GAME_START = ("steam_app_", "gamescope", "fortniteclient", "fortnite", "minecraft", "net.minecraft", "com.mojang", "lunarclient", "lunar client",
               "badlion", "cs2", "dota2", "hl2_linux", "csgo", "factorio", "terraria", "stardew", "hollow knight",
               "eldenring", "valheim", "among us", "roblox", "osu", "supertuxkart", "xonotic", "openttd", "mgba", "dolphin-emu", "retroarch", "yuzu", "ryujinx", "rpcs3", "pcsx2", "ppsspp", "duckstation")
 GAME_TITLE = ("minecraft",)            # Prism / MultiMC run Minecraft in a Java window with this title
