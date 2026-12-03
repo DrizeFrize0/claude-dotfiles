@@ -392,6 +392,21 @@ class MaximumFix(unittest.TestCase):
         self.assertNotIn("securedns", [k for k, _t in net.plan_fix(snap(probe={"a.com": "dns-none"}))])   # nothing resolves: not a filter
         self.assertIn("lennox-net fix turns it on", text(snap(probe=filtered, dns_blocked=["www.netflix.com"])))
 
+    def test_encrypted_dns_that_cant_get_through(self):
+        dead = {"www.google.com": "dns-none", "discord.com": "dns-none"}
+        s = snap(securedns=True, system_dns_ms=None, dot_ok=False, probe=dead,
+                 sites={"https://www.google.com": False, "https://discord.com": False})
+        self.assertEqual([k for k, _t in net.plan_fix(s)], ["securedns-repair"])     # not "dns": NetworkManager's is ignored
+        self.assertIn("blocks it (port 853)", text(s))
+        self.assertNotIn("No site opens", text(s))                                  # the DNS line already says why
+        self.assertNotIn("dns", [k for k, _t in net.plan_fix(snap(securedns=True, system_dns_ms=400.0))])
+        self.assertIn("goes back to the network's own DNS", text(snap(securedns=True, system_dns_ms=None, dot_ok=True)))
+        conf = os.path.join(tempfile.mkdtemp(), "lennox-dns.conf")
+        with open(conf, "w", encoding="utf-8") as f:
+            f.write("[Resolve]\nDNSOverTLS=opportunistic\n")
+        self.assertEqual(net.securedns_mode(conf), "opportunistic")
+        self.assertIsNone(net.securedns_mode(conf + ".missing"))
+
     def test_every_fix_in_order(self):
         s = snap(hosts_blocked=True, clock_skew=-90000.0, resolv_broken=True, system_dns_ms=None, ipv6_ok=False,
                  probe={"www.netflix.com": "dns-fake", "www.google.com": "ok"})

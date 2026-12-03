@@ -321,6 +321,29 @@ def securedns_on():
     return code == 0, lines[-1] if lines else ""                       # its verdict; `fix` checks every site after
 
 
+def securedns_mode(path=None):
+    """'yes' (strict), 'opportunistic', or None when encrypted DNS is off."""
+    try:
+        with open(path or SECUREDNS_CONF, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("DNSOverTLS="):
+                    return line.split("=", 1)[1].strip() or None
+    except OSError:
+        return None
+    return None
+
+
+def dot_ok():
+    """Encrypted DNS (port 853) gets out of this network."""
+    return tcp_ok("1.1.1.1", 853) or tcp_ok("9.9.9.9", 853)
+
+
+def securedns_repair():
+    code, out, err = sh.run(["pkexec", sh.bin_path("lennox-securedns"), "repair"], 240)
+    lines = (out or err).strip().splitlines()
+    return code == 0, lines[-1] if lines else ""
+
+
 def wait_online(seconds=25):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -492,7 +515,7 @@ def snapshot():
     v6_addr = bool(global_ipv6(default_device()))                           # the connection in use, not every device
     mine = [n for n in browser_sites() if n not in WATCH]
     states = probe_all(WATCH + mine)
-    return {
+    s = {
         "probe": states, "mine": mine,
         "dns_blocked": [n for n, st in states.items() if st == "dns-fake"],
         "hosts_blocked": focus_block_present(hosts), "focus_active": focus_active(),
@@ -503,7 +526,11 @@ def snapshot():
         "links": link_info(), "proxy": [k for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY") if os.environ.get(k)],
         "firewalls": [u for u in ("ufw", "firewalld", "nftables", "iptables") if sh.out(["systemctl", "is-active", u], 3) == "active"],
         "clock_skew": clock_skew(), "resolv_broken": resolv_broken(), "securedns": os.path.exists(SECUREDNS_CONF),
+        "securedns_mode": securedns_mode(),
     }
+    if s["securedns"] and s["system_dns_ms"] is None:
+        s["dot_ok"] = dot_ok()
+    return s
 
 
 def diagnose(s):
@@ -524,7 +551,15 @@ def diagnose(s):
     if not s["ip_ok"]:
         out.append(("No connection to the internet at all (even by number)", "Check the cable and the router; run: nmcli device status", False))
     else:
-        if s["system_dns_ms"] is None and s["public_dns_ok"]:
+        dns_dead = s["system_dns_ms"] is None and s["public_dns_ok"]
+        if dns_dead and s.get("securedns"):
+            if s.get("dot_ok") is False:
+                out.append(("Encrypted DNS is on, but this network blocks it (port 853), so no name can be looked up",
+                            "lennox-net fix makes it encrypted where possible and plain otherwise, so names work again", True))
+            else:
+                out.append(("Encrypted DNS is on, but no name can be looked up",
+                            "lennox-net fix restarts it, and goes back to the network's own DNS if that doesn't help", True))
+        elif dns_dead:
             out.append(("This laptop can't look up names with the DNS it was given, but a public DNS works",
                         "Switch to a public DNS: lennox-net fix", True))
         elif s["system_dns_ms"] is not None and s["system_dns_ms"] > 150:
@@ -557,7 +592,7 @@ def diagnose(s):
         if failed and len(failed) < len(s["sites"]):
             out.append((f"Some sites don't open: {', '.join(u.split('//')[1] for u in failed)}",
                         "Often IPv6 or a packet-size problem on this cable: see below", False))
-        elif failed:
+        elif failed and not dns_dead:                                    # no names: the line above says why
             out.append(("No site opens, although the connection works", "Probably the DNS or a proxy: lennox-net fix", True))
         if s["ipv6_addr"] and s["ipv6_ok"] is False:
             out.append(("IPv6 is set up but doesn't work (sites try it first, wait, then fall back: slow or 'blocked')",
@@ -626,7 +661,15 @@ def plan_fix(s):
         steps.append(("clock", f"Set the clock (it is {say_skew(skew)}) and keep it right automatically"))
     if s.get("resolv_broken"):
         steps.append(("resolv", "Start the name lookup service (systemd-resolved) that /etc/resolv.conf points at"))
-    if (s["system_dns_ms"] is None and s["public_dns_ok"]) or (s["system_dns_ms"] or 0) > 150 or any(not ok for ok in s["sites"].values()):
+    dns_dead = s["system_dns_ms"] is None and s["public_dns_ok"]
+    if s.get("securedns"):
+        # The connections' DNS is ignored while encrypted DNS is on (NetworkManager hands DNS to it), so
+        # changing it does nothing: repair encrypted DNS itself
+        if dns_dead:
+            steps.append(("securedns-repair", "Encrypted DNS can't get through this network (port 853 is blocked): "
+                                              "encrypted where possible, plain otherwise" if s.get("dot_ok") is False else
+                          "Restart encrypted DNS, or go back to the network's own DNS if that doesn't help"))
+    elif dns_dead or (s["system_dns_ms"] or 0) > 150 or any(not ok for ok in s["sites"].values()):
         steps.append(("dns", "Use the fastest DNS for every wired and Wi-Fi connection"))
     states = s.get("probe") or {}
     filtered = [n for n, st in states.items() if st == "dns-fake"] or s.get("dns_blocked") or []
@@ -687,6 +730,11 @@ def main(argv):
                 print("Clock set; it stays right by itself now." if fix_clock() else "Couldn't set the clock (needs your approval: run again).")
             elif key == "resolv":
                 print("Name lookups work again." if fix_resolv() else "Couldn't start systemd-resolved (needs your approval: run again).")
+                wait_online()
+            elif key == "securedns-repair":
+                print("Repairing encrypted DNS (asks for your password once)…", flush=True)
+                worked, said = securedns_repair()
+                print(said if said else ("Names work again." if worked else "Couldn't repair it (needs your approval: run again)."))
                 wait_online()
             elif key == "securedns":
                 print("Turning on encrypted DNS (asks for your password once)…", flush=True)

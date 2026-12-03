@@ -47,6 +47,38 @@ check "port 853 blocked: falls back to opportunistic" "grep -q '^DNSOverTLS=oppo
 bash "$S" off >/dev/null
 check "off: removes both files and stops resolved" "grep -q 'rm -f /etc/systemd/resolved.conf.d/lennox-dns.conf /etc/NetworkManager/conf.d/lennox-dns.conf' $T/log && grep -q 'disable --now systemd-resolved' $T/log"
 out="$(bash "$S" nonsense)"; check "usage on a wrong word" "[ \$? -ne 0 ] || grep -q usage <<<\"\$out\""
+# Repair: strict encrypted DNS on a network that blocks port 853 (no name resolves until it's opportunistic)
+RC="$T/real/lennox-dns.conf"; mkdir -p "$T/real"; export LENNOX_RESOLVED_CONF="$RC"
+printf '[Resolve]\nDNSOverTLS=yes\n' > "$RC"
+cat > "$T/bin/sudo" <<'X'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE/log"
+if [ "$1" = tee ]; then mkdir -p "$(dirname "$2")"; cat > "$2"; fi
+if [ "$1" = rm ]; then shift; for f in "$@"; do case "$f" in "$FAKE"/*) rm -f "$f" ;; esac; done; fi
+exit 0
+X
+cat > "$T/bin/getent" <<'X'
+#!/usr/bin/env bash
+[ "$(cat "$FAKE/mode")" = opportunistic ] && ! grep -q opportunistic "$LENNOX_RESOLVED_CONF" 2>/dev/null && exit 2
+[ "$(cat "$FAKE/mode")" = off ] && [ -f "$LENNOX_RESOLVED_CONF" ] && exit 2
+[ "$(cat "$FAKE/mode")" = dead ] && exit 2
+echo "142.250.1.1 STREAM $2"
+X
+chmod +x "$T/bin/sudo" "$T/bin/getent"
+echo opportunistic > "$T/mode"; : > "$T/log"
+out="$(bash "$S" repair)"; code=$?
+check "repair: port 853 blocked -> opportunistic, names work" "[ $code = 0 ] && grep -q '^DNSOverTLS=opportunistic' $RC && grep -q 'blocks encrypted DNS' <<<\"\$out\""
+check "repair: restarted resolved first" "grep -q 'systemctl restart systemd-resolved' $T/log"
+printf '[Resolve]\nDNSOverTLS=yes\n' > "$RC"; echo stuck > "$T/mode"
+out="$(bash "$S" repair)"
+check "repair: a stuck service -> a restart is enough, encrypted DNS stays strict" "grep -q 'was stuck' <<<\"\$out\" && grep -q '^DNSOverTLS=yes' $RC"
+echo off > "$T/mode"; printf '[Resolve]\nDNSOverTLS=yes\n' > "$RC"
+out="$(bash "$S" repair)"
+check "repair: nothing encrypted works -> back to the network's own DNS" "[ ! -f $RC ] && grep -q \"network's DNS\" <<<\"\$out\""
+echo dead > "$T/mode"; printf '[Resolve]\nDNSOverTLS=yes\n' > "$RC"
+out="$(bash "$S" repair)"; code=$?
+check "repair: still nothing -> says so, fails" "[ $code -ne 0 ] && grep -q 'still' <<<\"\$out\""
+unset LENNOX_RESOLVED_CONF
 # The full check runs lennox.net from the library next to the script (here: the repository)
 printf '#!/bin/sh\necho "FULLCHECK $PYTHONPATH $*"\n' > "$T/bin/python3"; chmod +x "$T/bin/python3"
 out="$(LENNOX_SECUREDNS_QUICK= bash "$S" test 2>&1)"

@@ -7,9 +7,11 @@
 #   lennox-securedns off             back to the DNS your network hands out
 #   lennox-securedns status          what is in use
 #   lennox-securedns test [SITE]     does SITE get a real address? (no SITE: check every site)
+#   lennox-securedns repair          names stopped working: restart it, else encrypted only where the network
+#                                    allows it (some block port 853), else back to the network's own DNS
 set -u
 
-RESOLVED_CONF=/etc/systemd/resolved.conf.d/lennox-dns.conf
+RESOLVED_CONF="${LENNOX_RESOLVED_CONF:-/etc/systemd/resolved.conf.d/lennox-dns.conf}"
 NM_CONF=/etc/NetworkManager/conf.d/lennox-dns.conf
 STUB=/run/systemd/resolve/stub-resolv.conf
 BACKUP=/etc/resolv.conf.lennox-backup
@@ -115,6 +117,46 @@ off() {
     test_site www.google.com
 }
 
+works() {
+    # Names resolve (a few tries: resolved needs a moment after a restart to find a way through)
+    local _
+    for _ in 1 2 3 4; do
+        test_site www.google.com >/dev/null && return 0
+        sleep 2
+    done
+    return 1
+}
+
+repair() {
+    if [[ ! -f "$RESOLVED_CONF" ]]; then
+        say "Encrypted DNS is off: nothing to repair here."
+        test_site www.google.com
+        return
+    fi
+    sudo systemctl restart systemd-resolved
+    if works; then
+        say "Names work again (the lookup service was stuck). Encrypted DNS is still on."
+        return 0
+    fi
+    if [[ "$(sed -n 's/^DNSOverTLS=//p' "$RESOLVED_CONF")" == yes ]]; then
+        # Strict mode and the network blocks port 853: every lookup fails, so encrypted only where it gets through
+        write_resolved opportunistic
+        sudo systemctl restart systemd-resolved
+        if works; then
+            say "This network blocks encrypted DNS, so names now go encrypted where possible and plain otherwise. Names work again."
+            return 0
+        fi
+    fi
+    say "Encrypted DNS doesn't work on this network: back to the network's own DNS."
+    off >/dev/null
+    if works; then
+        say "Names work again (with the network's DNS)."
+        return 0
+    fi
+    say "Names still don't work. Run lennox-net check and send the output to Claude."
+    return 1
+}
+
 status() {
     if [[ -f "$RESOLVED_CONF" ]]; then
         say "Encrypted DNS: on ($(sed -n 's/^DNSOverTLS=//p' "$RESOLVED_CONF"))"
@@ -132,9 +174,10 @@ status() {
 
 case "${1:-status}" in
     on) on ;;
+    repair) repair ;;
     off) off ;;
     status) status ;;
     test)
         if [[ -n "${2:-}" ]]; then test_site "$2"; else test_site www.netflix.com; full_check; fi ;;
-    *) say "usage: lennox-securedns on | off | status | test [SITE]"; exit 2 ;;
+    *) say "usage: lennox-securedns on | off | repair | status | test [SITE]"; exit 2 ;;
 esac

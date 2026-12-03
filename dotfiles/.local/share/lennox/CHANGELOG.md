@@ -3,6 +3,15 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.3.1 · 2026-12-03 · lennox-net fix repairs encrypted DNS
+
+- When encrypted DNS was on and the network started blocking it (port 853), no name could be looked up, and lennox-net fix did nothing. It only changed the connections' DNS, which is ignored while encrypted DNS is on.
+- Now lennox-net fix repairs encrypted DNS itself (lennox-securedns repair), in this order:
+  1. It restarts the lookup service.
+  2. If the network blocks encrypted DNS, it uses it where possible and plain DNS otherwise.
+  3. If names still don't work, it goes back to the network's own DNS.
+- It checks that names really work after each step. The check also says plainly when the network blocks encrypted DNS, instead of "No site opens".
+
 ## 3.3.0 · 2026-12-03 · Files that copy and paste, a clearer mic, a cooler Turbo
 
 - Files: copy and paste work now, and Esc never closes the window.
