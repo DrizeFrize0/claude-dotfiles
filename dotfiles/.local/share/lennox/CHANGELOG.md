@@ -3,6 +3,12 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.4.2 · 2026-12-03 · Heat log: freezes and graphics driver hangs
+
+- The heat guard no longer waits for the graphics card: when the NVIDIA driver hangs, nvidia-smi hangs with it, and the guard used to stall too. It now asks in the background.
+- `lennox-heat last` also reports stalls ("no reading for 17 seconds after 22:19:19": the driver or the whole laptop stopped answering) and, when the temperatures were fine, points to the kernel log (`Xid` lines) instead of heat.
+- docs/FORTNITE.md: what to do about freezes with NVIDIA Xid 109 (graphics driver hang).
+
 ## 3.4.1 · 2026-12-03 · Cooler games, and a heat log for freezes
 
 - Game mode no longer switches the power daemon to "performance" on Intel laptops. That made every core boost at once, and next to a busy graphics card it pushed the processor to 98 degrees and froze Fortnite. It now uses "balanced"; the graphics card sets a game's speed anyway.

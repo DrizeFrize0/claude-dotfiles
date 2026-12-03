@@ -106,8 +106,18 @@ class LastLog(unittest.TestCase):
     def test_fine_at_the_end_points_elsewhere(self):
         rows = [f"20:00:{i:02d} cpu=70 cap=100 game=1 gpu=65,1500,38.0,99,0x0000000000000000" for i in range(10)]
         text = heat.last(self.log(rows))
-        self.assertIn("probably wasn't heat", text)
+        self.assertIn("wasn't heat", text)
         self.assertIn("journalctl", text)
+
+    def test_a_stall_is_reported_with_its_time(self):
+        rows = ["22:19:15 cpu=61 cap=80 game=1 gpu=54,1785,21,100,0x0000000000000001",
+                "22:19:19 cpu=53 cap=80 game=1 gpu=54,1785,21,100,0x0000000000000001",
+                "22:19:36 cpu=53 cap=80 game=1 gpu=50,300,1,0,0x0000000000000001",
+                "22:19:40 cpu=58 cap=80 game=1 gpu=50,300,1,0,0x0000000000000001"]
+        text = heat.last(self.log(rows))
+        self.assertIn("no reading for 17 seconds after 22:19:19", text)
+        self.assertIn("graphics driver hang", text)
+        self.assertNotIn("Stall", heat.last(self.log([f"22:19:{i:02d} cpu=50 cap=80 game=1 gpu=none" for i in range(0, 40, 4)])))
 
     def test_idle_bit_is_not_a_slowdown(self):
         rows = [f"20:00:{i:02d} cpu=60 cap=100 game=0 gpu=50,300,10.0,5,0x0000000000000001" for i in range(5)]

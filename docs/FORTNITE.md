@@ -68,6 +68,18 @@ the system isn't supported (Epic says you are not banned for that, you just get 
 - **No setup at all.** `lennox-fortnite cloud` opens GeForce NOW or Xbox Cloud Gaming, which work in the
   browser today.
 
+## It freezes after a few seconds
+
+Run `lennox-heat last` right after (before you restart). If the temperatures were fine and it shows a stall, the
+graphics driver hung. Confirm with `journalctl -k -b 0 | grep -i xid`: **Xid 109 (CTX SWITCH TIMEOUT)** names it.
+Things to try, one at a time:
+
+1. `grep -o 'memmap=[^ ]*' /proc/cmdline`: with a bad-RAM block set in your normal boot it must show here too, or
+   the graphics card can be handed the bad memory. If it's missing, run `sudo eac-setup` again from the normal boot.
+2. Lock the graphics clock range so the card stops changing power state in the middle of a match, before you start
+   the game: `sudo nvidia-smi -lgc 1200,1785` (back to normal with `sudo nvidia-smi -rgc`, or restart).
+3. Fortnite: Performance rendering mode (DirectX 11), low settings, frame limit 60.
+
 ## Undo
 
 Run `lennox-fortnite undo` for the steps: remove the EAC packages, then remove the CachyOS repositories

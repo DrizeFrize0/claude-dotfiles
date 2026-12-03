@@ -57,9 +57,12 @@ rm -f "$T/modes/game"; echo 88000 > "$T/temp"; echo 100 > "$T/max_perf_pct"; g 1
 check "guard outside game mode: 88 degrees is fine" "[ \"\$(cat $T/max_perf_pct)\" = 100 ]"
 mkdir -p "$T/bin"; printf '#!/bin/sh\necho "71, 1500, 38.5, 99, 0x0000000000000000"\n' > "$T/bin/nvidia-smi"; chmod +x "$T/bin/nvidia-smi"
 rm -f "$T/heat.log"; echo 91000 > "$T/temp"; echo 100 > "$T/max_perf_pct"
-PATH="$T/bin:$PATH" LENNOX_HEAT_LOG="$T/heat.log" g 1
+PATH="$T/bin:$PATH" LENNOX_HEAT_LOG="$T/heat.log" g 1; sleep 0.6; PATH="$T/bin:$PATH" LENNOX_HEAT_LOG="$T/heat.log" g 1
 check "heat log: time, processor temperature, speed limit and graphics card on one line" "grep -Eq '^[0-9:]{8} cpu=91 cap=[0-9]+ game=0 gpu=71,1500,38.5,99,0x0000000000000000$' $T/heat.log"
-yes "00:00:00 cpu=50 cap=100 game=0 gpu=none" | head -650 >> "$T/heat.log"
+printf '#!/bin/sh\nsleep 30\n' > "$T/bin/nvidia-smi"; rm -f "$T/heat.log" "$T/heat.log.gpu"
+start=$(date +%s); PATH="$T/bin:$PATH" LENNOX_LOG_EVERY=1 LENNOX_HEAT_LOG="$T/heat.log" g 2; took=$(( $(date +%s) - start ))
+check "heat log: a hung graphics driver doesn't stall the guard (nvidia-smi stuck for 30 s)" "[ $took -le 2 ] && [ \"\$(wc -l < $T/heat.log)\" = 2 ]"
+pkill -f "$T/bin/nvidia-smi" 2>/dev/null; yes "00:00:00 cpu=50 cap=100 game=0 gpu=none" | head -650 > "$T/heat.log"
 LENNOX_HEAT_LOG="$T/heat.log" g 1
 check "heat log: kept short (trimmed to the last 300 lines)" "[ \"\$(wc -l < $T/heat.log)\" -le 310 ]"
 unset LENNOX_MODES_GLOB

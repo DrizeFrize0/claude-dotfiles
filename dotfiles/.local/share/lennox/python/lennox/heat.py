@@ -246,6 +246,19 @@ def last(path=None, lines=12):
     if cpus:
         out.append(f"Highest in the last {len(readings)} readings: processor {max(cpus)}°C"
                    + (f", graphics card {max(gpus)}°C" if gpus else ""))
+    gap = None                                   # the latest stall: no reading for a while (a hung graphics driver, or the whole laptop)
+    secs = []
+    for r in readings:
+        try:
+            h, m, sec = (int(x) for x in r[0].split(":"))
+            secs.append((h * 3600 + m * 60 + sec, r[0]))
+        except ValueError:
+            secs.append((None, r[0]))
+    for (a, at), (b, _bt) in zip(secs, secs[1:]):
+        if a is not None and b is not None and 10 < (b - a) < 3600:
+            gap = (b - a, at)
+    if gap:
+        out.append(f"Stall: no reading for {gap[0]} seconds after {gap[1]}. The graphics driver or the whole laptop stopped answering.")
     slowed = any(r[3] & THERMAL_BITS for r in readings)
     recent_cpu = [r[1] for r in readings[-8:] if r[1] is not None]
     recent_gpu = [r[2] for r in readings[-8:] if r[2] is not None]
@@ -255,8 +268,9 @@ def last(path=None, lines=12):
                    + ("the graphics card was slowing itself down to cool off. " if slowed else "")
                    + "Cool profile, a frame limit in the game (60), raise the back of the laptop, clean the vents.")
     elif cpus and max(recent_cpu or [0]) < 88:
-        out.append("Verdict: the temperatures were fine at the end, so it probably wasn't heat. "
-                   "Next: journalctl -k -b -1 | grep -iE 'xid|nvrm|mce|hardware error|oom'")
+        out.append("Verdict: the temperatures were fine at the end, so it wasn't heat. "
+                   + ("A stall with normal temperatures is usually a graphics driver hang. " if gap else "")
+                   + "Next: journalctl -k -b 0 | grep -iE 'xid|nvrm|mce|hardware error|oom'  (b -1 after a restart)")
     else:
         out.append("Verdict: warm but not extreme. Heat may be part of it; check journalctl -k -b -1 | grep -iE 'xid|nvrm|mce|oom'")
     out.append("")

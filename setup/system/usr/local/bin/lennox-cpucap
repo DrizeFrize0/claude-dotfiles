@@ -108,8 +108,12 @@ heatlog() {
     local f="${LENNOX_HEAT_LOG:-/var/lib/lennox/heat.log}" gpu="" game="$2"
     mkdir -p "$(dirname "$f")" 2>/dev/null || return 0
     if command -v nvidia-smi >/dev/null 2>&1; then
-        gpu="$(timeout 2 nvidia-smi --query-gpu=temperature.gpu,clocks.sm,power.draw,utilization.gpu,clocks_throttle_reasons.active \
-               --format=csv,noheader,nounits 2>/dev/null | tr -d ' ' | head -1)"
+        # The graphics card is asked in the background and its answer used on the next round: when the driver
+        # hangs, nvidia-smi hangs with it, and the guard must keep watching the processor meanwhile.
+        gpu="$(cat "$f.gpu" 2>/dev/null || true)"
+        ( timeout -s KILL 2 nvidia-smi --query-gpu=temperature.gpu,clocks.sm,power.draw,utilization.gpu,clocks_throttle_reasons.active \
+              --format=csv,noheader,nounits 2>/dev/null | tr -d ' ' | head -1 > "$f.gpu.new" \
+          && [[ -s "$f.gpu.new" ]] && mv "$f.gpu.new" "$f.gpu" ) >/dev/null 2>&1 &
     fi
     printf '%s cpu=%s cap=%s game=%s gpu=%s\n' "$(date +%H:%M:%S)" "${1:-?}" "$cap" "$game" "${gpu:-none}" >> "$f" 2>/dev/null || return 0
     sync "$f" 2>/dev/null || true            # a freeze must not take the last lines with it
