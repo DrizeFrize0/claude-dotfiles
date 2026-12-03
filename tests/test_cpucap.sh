@@ -45,6 +45,24 @@ echo 60 > "$T/max_perf_pct"; echo 70000 > "$T/temp"
 (exec -a lennox-cpucap sleep 3) & cp_pid=$!; echo "$cp_pid $(( $(date +%s) + 60 ))" > "$T/run/calm"
 g 3; check "guard: leaves a calm start alone" "[ \"\$(cat $T/max_perf_pct)\" = 60 ]"
 kill "$cp_pid" 2>/dev/null; rm -f "$T/run/calm"
+# Game mode: the guard acts earlier (hot = 86) and may go lower (floor 40); a heat log is written
+mkdir -p "$T/modes"; : > "$T/modes/game"; export LENNOX_MODES_GLOB="$T/modes/game"
+echo 100 > "$T/max_perf_pct"; echo turbo > "$T/state/cpu-profile"; echo 88000 > "$T/temp"; g 1
+check "guard in game mode: 88 degrees is already hot (100 -> 96)" "[ \"\$(cat $T/max_perf_pct)\" = 96 ]"
+echo 92000 > "$T/temp"; echo 45 > "$T/max_perf_pct"; g 6
+check "guard in game mode: may go down to 40%" "[ \"\$(cat $T/max_perf_pct)\" = 40 ]"
+echo 78000 > "$T/temp"; echo 50 > "$T/max_perf_pct"; g 1
+check "guard in game mode: 78 degrees is not cool yet (holds)" "[ \"\$(cat $T/max_perf_pct)\" = 50 ]"
+rm -f "$T/modes/game"; echo 88000 > "$T/temp"; echo 100 > "$T/max_perf_pct"; g 1
+check "guard outside game mode: 88 degrees is fine" "[ \"\$(cat $T/max_perf_pct)\" = 100 ]"
+mkdir -p "$T/bin"; printf '#!/bin/sh\necho "71, 1500, 38.5, 99, 0x0000000000000000"\n' > "$T/bin/nvidia-smi"; chmod +x "$T/bin/nvidia-smi"
+rm -f "$T/heat.log"; echo 91000 > "$T/temp"; echo 100 > "$T/max_perf_pct"
+PATH="$T/bin:$PATH" LENNOX_HEAT_LOG="$T/heat.log" g 1
+check "heat log: time, processor temperature, speed limit and graphics card on one line" "grep -Eq '^[0-9:]{8} cpu=91 cap=[0-9]+ game=0 gpu=71,1500,38.5,99,0x0000000000000000$' $T/heat.log"
+yes "00:00:00 cpu=50 cap=100 game=0 gpu=none" | head -650 >> "$T/heat.log"
+LENNOX_HEAT_LOG="$T/heat.log" g 1
+check "heat log: kept short (trimmed to the last 300 lines)" "[ \"\$(wc -l < $T/heat.log)\" -le 310 ]"
+unset LENNOX_MODES_GLOB
 echo 70000 > "$T/temp"; echo performance > "$T/cpu/cpu0/cpufreq/energy_performance_preference"
 LENNOX_CPU_DIR="$T/cpu" run turbo; check "turbo: boosts when there's work, not all the time (balance_performance)" "[ \"\$(cat $T/cpu/cpu0/cpufreq/energy_performance_preference)\" = balance_performance ]"
 rm -rf "$T" "$H"; exit $fail

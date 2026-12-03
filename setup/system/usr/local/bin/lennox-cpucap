@@ -102,27 +102,46 @@ cpu_temp() {
     [[ "$t" =~ ^[0-9]+$ ]] && echo $(( t / 1000 ))
 }
 
+# A line every few seconds: temperatures, speed limit, graphics card. When the laptop freezes or restarts
+# in a game, the last lines show whether it was heat (lennox-heat last). The file keeps about 300 lines.
+heatlog() {
+    local f="${LENNOX_HEAT_LOG:-/var/lib/lennox/heat.log}" gpu="" game="$2"
+    mkdir -p "$(dirname "$f")" 2>/dev/null || return 0
+    if command -v nvidia-smi >/dev/null 2>&1; then
+        gpu="$(timeout 2 nvidia-smi --query-gpu=temperature.gpu,clocks.sm,power.draw,utilization.gpu,clocks_throttle_reasons.active \
+               --format=csv,noheader,nounits 2>/dev/null | tr -d ' ' | head -1)"
+    fi
+    printf '%s cpu=%s cap=%s game=%s gpu=%s\n' "$(date +%H:%M:%S)" "${1:-?}" "$cap" "$game" "${gpu:-none}" >> "$f" 2>/dev/null || return 0
+    sync "$f" 2>/dev/null || true            # a freeze must not take the last lines with it
+    if (( $(wc -l < "$f") > 600 )); then tail -n 300 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; fi
+}
+
 # Heat guard: Intel lets the processor run to 100 degrees before it slows itself down, and in Turbo
 # it lives there. This trims the top speed (max_perf_pct) a few percent at a time above HOT and
 # gives it back below COOL, never above the profile's own limit. Games barely notice: the graphics
-# card sets their speed, and the trim is small.
+# card sets their speed, and the trim is small. In game mode it acts 4 degrees earlier and may go lower,
+# because a processor at 98 degrees next to a busy graphics card is what freezes a game.
 guard() {
-    local hot="${LENNOX_HOT:-90}" cool="${LENNOX_COOL:-80}" floor=50 cap base t rounds=0
+    local hot="${LENNOX_HOT:-90}" cool="${LENNOX_COOL:-80}" floor=50 cap base t rounds=0 h c f game=0
     cap="$(cat "$DIR/max_perf_pct" 2>/dev/null || echo 100)"
     [[ "$cap" =~ ^[0-9]+$ ]] || cap=100
     while :; do
         if ! calm_running; then
             base="$(profile_pct "$(saved)")"
             t="$(cpu_temp || true)"
+            game=0; compgen -G "${LENNOX_MODES_GLOB:-/run/user/*/lennox/modes/game}" >/dev/null && game=1
+            h=$hot; c=$cool; f=$floor
+            (( game )) && { h=$(( hot - 4 )); c=$(( cool - 4 )); f=40; }
             if [[ -n "$t" ]]; then
-                if (( t >= hot + 5 )); then cap=$(( cap - 10 ))
-                elif (( t >= hot )); then cap=$(( cap - 4 ))
-                elif (( t < cool )); then cap=$(( cap + 4 ))
+                if (( t >= h + 5 )); then cap=$(( cap - 10 ))
+                elif (( t >= h )); then cap=$(( cap - 4 ))
+                elif (( t < c )); then cap=$(( cap + 4 ))
                 fi
             fi
             (( cap > base )) && cap=$base
-            (( cap < floor )) && cap=$floor
+            (( cap < f )) && cap=$f
             [[ "$(cat "$DIR/max_perf_pct" 2>/dev/null)" == "$cap" ]] || echo "$cap" > "$DIR/max_perf_pct" 2>/dev/null || true
+            (( rounds % ${LENNOX_LOG_EVERY:-2} == 0 )) && heatlog "${t:-}" "$game"
         fi
         rounds=$(( rounds + 1 ))
         [[ -n "${LENNOX_GUARD_ROUNDS:-}" ]] && (( rounds >= LENNOX_GUARD_ROUNDS )) && return 0

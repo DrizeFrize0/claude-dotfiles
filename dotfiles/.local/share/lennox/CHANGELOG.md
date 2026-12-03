@@ -3,6 +3,12 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.4.1 · 2026-12-03 · Cooler games, and a heat log for freezes
+
+- Game mode no longer switches the power daemon to "performance" on Intel laptops. That made every core boost at once, and next to a busy graphics card it pushed the processor to 98 degrees and froze Fortnite. It now uses "balanced"; the graphics card sets a game's speed anyway.
+- The heat guard is stricter in game mode: it trims the top speed from 86 degrees (90 otherwise), gives it back only below 76, and may go down to 40% instead of 50%.
+- The heat guard now writes a heat log (processor and graphics card temperature, speed limit, graphics card slowdown reasons) every few seconds, kept to the last 300 lines and flushed to disk. After a freeze or restart, `lennox-heat last` says whether it was heat right before it stopped.
+
 ## 3.4.0 · 2026-12-03 · Lennox CAD, a 2D drafting app (stage 1)
 
 - New app: Lennox CAD (`lennox-cad`, in the app menu). It works like AutoCAD's command line: type a command or press a tool, then click points or type them (`10,5`, `@3,4`, `@5<45`, or just a distance toward the cursor).

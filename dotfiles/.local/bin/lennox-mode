@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Performance modes.
-#   lennox-mode game  on|off|toggle|status|waybar  no effects, max performance, do-not-disturb
+#   lennox-mode game  on|off|toggle|status|waybar  no effects, processor kept cool, do-not-disturb
 #   lennox-mode saver on|off|toggle|status   no blur/shadows (switched automatically on battery)
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -35,11 +35,14 @@ case "$action" in
     on)
         active && exit 0
         if [[ "$name" == "game" ]]; then
-            have_ppd && powerprofilesctl get > "$MODES/game" && powerprofilesctl set performance
+            # Not "performance" on Intel: it makes every core boost at once, and next to a busy graphics card that
+            # sends the processor to 98 degrees and freezes the game. The graphics card sets a game's speed anyway.
+            if [[ -d /sys/devices/system/cpu/intel_pstate ]]; then game_profile=balanced; else game_profile=performance; fi
+            have_ppd && powerprofilesctl get > "$MODES/game" && powerprofilesctl set "$game_profile"
             touch "$MODES/game"
             lennox-focus stop --quiet >/dev/null 2>&1    # games and focus don't mix
             notify-send -a Lennox -i input-gaming -t 2500 "Game mode on" \
-                "Effects off, performance profile, notifications paused. SUPER + ALT + G to turn off."
+                "Effects off, processor kept cool, notifications paused. SUPER + ALT + G to turn off."
             lennox-sound-fx game-on >/dev/null 2>&1 &
             sleep 0.3
             swaync-client --dnd-on --skip-wait >/dev/null 2>&1

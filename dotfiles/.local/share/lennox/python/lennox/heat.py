@@ -2,6 +2,7 @@
 
     python3 -m lennox.heat [check]     what it sees and what to do
     python3 -m lennox.heat cool        the safe steps now: Quiet power mode, game mode off, extras off
+    python3 -m lennox.heat last        what the temperatures were just before the last freeze or restart (a log kept all the time)
     python3 -m lennox.heat watch [S]   record the temperature and the busiest program every second for S seconds (60),
                                        then say what causes the spikes
 
@@ -93,7 +94,7 @@ def diagnose(s):
         out.append((f"{busiest[1]} is using {busiest[0]:.0f}% of a processor core ({busiest[2]})",
                     f"Close it, or kill it: pkill {busiest[1].split('/')[0]}"))
     if s["game_mode"]:
-        out.append(("Game mode is on (performance power mode, no limits)", "lennox-mode game off, or let it turn off when the game closes"))
+        out.append(("Game mode is on (a game is running, or it was left on)", "lennox-mode game off when you're done"))
     if s["power_mode"] == "max":
         out.append(("The power mode is Max performance", "lennox-perf quiet (or balanced)"))
     if s["epp"] == "performance" and not s["game_mode"]:
@@ -206,10 +207,69 @@ def watch(seconds):
     print("\n".join(summarize(samples)))
 
 
+HEAT_LOG = os.environ.get("LENNOX_HEAT_LOG", "/var/lib/lennox/heat.log")
+THERMAL_BITS = 0x8 | 0x20 | 0x40          # graphics card slowdown: hardware slowdown, software thermal, hardware thermal
+
+
+def last(path=None, lines=12):
+    """The end of the heat log in plain words: was it hot right before it stopped?"""
+    path = path or HEAT_LOG
+    try:
+        with open(path, encoding="utf-8") as f:
+            rows = [x.strip() for x in f.read().splitlines() if x.strip()]
+    except OSError:
+        return "No heat log yet. It is written by the heat guard (lennox-heatguard service) while the laptop runs: lennox upgrade installs it."
+    readings = []
+    for row in rows[-90:]:
+        d = dict(part.split("=", 1) for part in row.split()[1:] if "=" in part)
+        try:
+            cpu = int(d.get("cpu", ""))
+        except ValueError:
+            cpu = None
+        gpu_t, reasons = None, 0
+        fields = d.get("gpu", "none").split(",")
+        if len(fields) >= 5:
+            try:
+                gpu_t = int(float(fields[0]))
+                reasons = int(fields[4], 16)
+            except ValueError:
+                pass
+        readings.append((row.split()[0], cpu, gpu_t, reasons, d.get("game") == "1", d.get("cap", "?")))
+    if not readings:
+        return "The heat log is empty."
+    cpus = [r[1] for r in readings if r[1] is not None]
+    gpus = [r[2] for r in readings if r[2] is not None]
+    end = readings[-1]
+    out = [f"Last reading: {end[0]}  processor {end[1] if end[1] is not None else '?'}°C"
+           + (f", graphics card {end[2]}°C" if end[2] is not None else "") + f", speed limit {end[5]}%"
+           + (", game mode on" if end[4] else "")]
+    if cpus:
+        out.append(f"Highest in the last {len(readings)} readings: processor {max(cpus)}°C"
+                   + (f", graphics card {max(gpus)}°C" if gpus else ""))
+    slowed = any(r[3] & THERMAL_BITS for r in readings)
+    recent_cpu = [r[1] for r in readings[-8:] if r[1] is not None]
+    recent_gpu = [r[2] for r in readings[-8:] if r[2] is not None]
+    hot = (recent_cpu and max(recent_cpu) >= 95) or (recent_gpu and max(recent_gpu) >= 87)
+    if hot or slowed:
+        out.append("Verdict: it was very hot right before it stopped. Heat is the likely cause: "
+                   + ("the graphics card was slowing itself down to cool off. " if slowed else "")
+                   + "Cool profile, a frame limit in the game (60), raise the back of the laptop, clean the vents.")
+    elif cpus and max(recent_cpu or [0]) < 88:
+        out.append("Verdict: the temperatures were fine at the end, so it probably wasn't heat. "
+                   "Next: journalctl -k -b -1 | grep -iE 'xid|nvrm|mce|hardware error|oom'")
+    else:
+        out.append("Verdict: warm but not extreme. Heat may be part of it; check journalctl -k -b -1 | grep -iE 'xid|nvrm|mce|oom'")
+    out.append("")
+    out.extend(rows[-lines:])
+    return "\n".join(out)
+
+
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "check"
     if mode == "check":
         print(report(snapshot()))
+    elif mode == "last":
+        print(last())
     elif mode == "watch":
         watch(int(argv[2]) if len(argv) > 2 and argv[2].isdigit() else 60)
     elif mode == "cool":
@@ -222,7 +282,7 @@ def main(argv):
         if before is not None and after is not None:
             print(f"Processor: {before:.0f}°C -> {after:.0f}°C (it keeps dropping for a minute or two)")
     else:
-        print("usage: lennox-heat [check | cool | watch [SECONDS]]", file=sys.stderr)
+        print("usage: lennox-heat [check | cool | last | watch [SECONDS]]", file=sys.stderr)
         return 2
     return 0
 

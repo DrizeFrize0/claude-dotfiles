@@ -84,5 +84,43 @@ class Diagnose(unittest.TestCase):
         self.assertNotIn("thermal paste", heat.report(snap(temp=45.0)))
 
 
+class LastLog(unittest.TestCase):
+    def log(self, rows):
+        import tempfile
+        f = tempfile.NamedTemporaryFile("w", suffix=".log", delete=False)
+        f.write("\n".join(rows) + "\n")
+        f.close()
+        self.addCleanup(os.unlink, f.name)
+        return f.name
+
+    def test_hot_before_the_end(self):
+        rows = [f"20:00:{i:02d} cpu={96 + i % 3} cap=50 game=1 gpu=84,1200,45.0,100,0x0000000000000000" for i in range(10)]
+        text = heat.last(self.log(rows))
+        self.assertIn("very hot", text)
+        self.assertIn("game mode on", text)
+
+    def test_graphics_card_slowing_down_counts(self):
+        rows = [f"20:00:{i:02d} cpu=80 cap=90 game=1 gpu=79,900,40.0,100,0x0000000000000040" for i in range(5)]
+        self.assertIn("slowing itself down", heat.last(self.log(rows)))
+
+    def test_fine_at_the_end_points_elsewhere(self):
+        rows = [f"20:00:{i:02d} cpu=70 cap=100 game=1 gpu=65,1500,38.0,99,0x0000000000000000" for i in range(10)]
+        text = heat.last(self.log(rows))
+        self.assertIn("probably wasn't heat", text)
+        self.assertIn("journalctl", text)
+
+    def test_idle_bit_is_not_a_slowdown(self):
+        rows = [f"20:00:{i:02d} cpu=60 cap=100 game=0 gpu=50,300,10.0,5,0x0000000000000001" for i in range(5)]
+        self.assertNotIn("slowing itself down", heat.last(self.log(rows)))
+
+    def test_missing_and_empty_logs(self):
+        self.assertIn("No heat log yet", heat.last("/nonexistent/heat.log"))
+        self.assertIn("empty", heat.last(self.log([""])))
+
+    def test_odd_lines_do_not_crash(self):
+        text = heat.last(self.log(["garbage", "20:00:00 cpu=?? cap=1 game=0 gpu=none", "20:00:01 cpu=70 cap=100 game=0 gpu=a,b"]))
+        self.assertIn("Last reading", text)
+
+
 if __name__ == "__main__":
     unittest.main()
