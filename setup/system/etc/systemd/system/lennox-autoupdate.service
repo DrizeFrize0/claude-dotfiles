@@ -10,6 +10,8 @@ ConditionACPower=true
 Type=oneshot
 ExecStart=/usr/local/bin/lennox-autoupdate
 Nice=10
+# At most 4 of the processor's threads: driver builds run cooler (and the laptop stays quick meanwhile)
+CPUQuota=400%
 IOSchedulingClass=idle
 TimeoutStartSec=2h
 # If the service is stopped, never kill pacman in the middle of a transaction

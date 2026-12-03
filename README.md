@@ -79,6 +79,7 @@ All shortcuts: [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 | Clock & island | Clock app (timers, alarms, stopwatch, reminders, world clock) and a dynamic island under the bar (`lennox-clock`) |
 | Fortnite | Fortnite on Linux (beta) through CachyOS's signed anti-cheat boot, set up step by step (`lennox-fortnite`, see [docs/FORTNITE.md](docs/FORTNITE.md)) |
 | Files, Wi-Fi, Bluetooth | Lennox's own apps in your colors: folders, drives, Trash and previews (`lennox-files`); networks and passwords (`lennox-wifi`); headphones, controllers and pairing (`lennox-bluetooth`) |
+| App Store | Like GNOME Software: today's pick, categories, hand-picked shelves, screenshots, Installed and Updates tabs; Flathub, Arch and the AUR (`lennox-store`) |
 | Games | `SUPER + CTRL + G`: every game in one window, Fortnite on top, Steam covers, Minecraft and Epic (`lennox-gamehub`) |
 | Features | Settings > Features: turn off what you don't use, background helpers only run while on, slim mode (`lennox-features`) |
 | Gaming | Game Center in Settings: clips with a vertical TikTok copy (`lennox-clips`, `SUPER + ALT + R`), performance modes (`lennox-perf`), FPS overlay (MangoHud), Minecraft server in the bar (`lennox-mcserver`) |
@@ -95,7 +96,7 @@ All shortcuts: [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 | Window overview | `SUPER + TAB`: every window with a preview, type to search (`lennox-overview`) |
 | Focus | Focus mode (`SUPER + F12`): timed sessions that close distracting apps, block sites and hold notifications, with a break and daily stats (`lennox-focus`) |
 | Sleep | Wind-down at bedtime (warmer, dimmer, quiet, reminders) and weekly sleep stats (`lennox-winddown`), smart bedtime that adapts to when you really stop (`lennox-bedtime`) |
-| Apps & phone | App Store page (Arch, AUR and Flathub in one search; `lennox-apps`), phone link with KDE Connect (`lennox-phone`) |
+| Apps & phone | App Store (its own app, `lennox-store`; `lennox-apps` searches and installs from the terminal), phone link with KDE Connect (`lennox-phone`) |
 | Backup | Settings, tweaks, alarms, stats and wallpaper backed up weekly to a drive of your choice; `./install.sh --restore FILE` after a reinstall (`lennox-backup`) |
 | Cleanup | One button and a weekly run free old downloads, unused packages, logs and trash (`lennox-cleanup`) |
 | Passwords | Bitwarden (app, Zen add-on, phone), `SUPER + P` filler with rbw + rofi-rbw |

@@ -454,6 +454,8 @@ install_system_files() {
     install_system_file etc/NetworkManager/conf.d/lennox-wifi-powersave.conf 644
     sudo modprobe tcp_bbr 2>/dev/null; sudo sysctl --system >/dev/null 2>&1
     install_system_file usr/local/bin/lennox-cpucap 755
+    # Calm start: no turbo while the laptop starts (the 95-degree spike), then your fan profile, even before you log in
+    install_system_file etc/systemd/system/lennox-calmstart.service 644
     install_system_file usr/share/plymouth/themes/lennox/lennox.plymouth 644
     install_system_file usr/share/plymouth/themes/lennox/lennox.script 644
     install_system_file etc/polkit-1/rules.d/50-lennox-cpucap.rules 644
@@ -462,6 +464,7 @@ install_system_files() {
     fi
     sudo sed -i "s/^USER_NAME=.*/USER_NAME=$USER/" /etc/lennox/autoupdate.conf
     sudo systemctl daemon-reload
+    sudo systemctl enable lennox-calmstart.service >/dev/null 2>&1 || warn "Could not enable the calm start"
     ok "Session launcher and automatic updates installed"
 }
 

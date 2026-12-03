@@ -3,6 +3,17 @@
 Newest first. After `lennox upgrade` you get a notification with the
 highlights, and Lennox Settings > About lists everything.
 
+## 3.2.0 · 2026-12-03 · An App Store app, and a cooler start
+
+- The App Store is its own app now, like GNOME Software (App Store in the app menu, or lennox-store):
+  - Explore: today's pick, categories (Games, Chat, Music & Video, Create, School & Work, Developer, Tools) and hand-picked shelves.
+  - Every app has its own page with screenshots, a description, the version and Install, Open or Remove.
+  - Search covers Flathub, Arch and the AUR at once.
+  - Installed lists every app you can open. Lennox's own apps can't be removed by accident.
+  - Updates shows what's waiting, with Update everything.
+- A cooler start: when the laptop starts and when you log in, everything starts at once, and the processor used to run at full turbo up to 95 degrees for no gain. Now turbo stays off for the first two minutes after you switch on (and 90 seconds after you log in), then your fan profile comes back. Your fan profile is also put back right at boot, before you log in.
+- Automatic updates use at most 4 of the processor's threads, so driver rebuilds run cooler.
+
 ## 3.1.2 · 2026-12-03 · Fortnite setup: the right BIOS menu for HP Victus
 
 - lennox-fortnite setup, step 3, now shows the menu that HP Victus, Omen and Pavilion laptops use: System Configuration > Boot Options. Before, it only showed the one on HP's business laptops.

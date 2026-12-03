@@ -33,6 +33,10 @@ start() {
     setsid -f "$@" >/dev/null 2>&1 </dev/null
 }
 
+# Calm start: everything below starts at once, which would send the processor to full turbo and 95 degrees
+# for nothing. No turbo for 90 seconds, then your fan profile (Settings > Extras > Fan and noise).
+[[ -x /usr/local/bin/lennox-cpucap ]] && setsid -f pkexec /usr/local/bin/lennox-cpucap calm 90 >/dev/null 2>&1 </dev/null
+
 # Generated configs are always in sync with settings.json
 lennox-apply --no-reload all
 
@@ -57,7 +61,7 @@ start hypridle
 start hyprsunset
 start lennox-battery
 # The power mode by itself, and a message whenever it changes
-# The fan profile (processor limit) is lost at every boot: put it back
+# The fan profile (processor limit): saved, and put in when the calm start ends
 setsid -f lennox-fan apply >/dev/null 2>&1 </dev/null
 setsid -f lennox-powerauto watch >/dev/null 2>&1 </dev/null
 # A warning if the disk reports errors or went read-only

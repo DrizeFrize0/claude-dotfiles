@@ -73,6 +73,7 @@ ACTIONS = [
     ("Files", "system-file-manager-symbolic", "lennox-open filemanager"),
     ("Trash: deleted files", "user-trash-symbolic", "lennox-files --trash"),
     ("Wi-Fi: networks and passwords", "network-wireless-symbolic", "lennox-wifi"),
+    ("App Store: find and install apps", "system-software-install-symbolic", "lennox-store"),
     ("Bluetooth: headphones, controllers, mice", "bluetooth-symbolic", "lennox-bluetooth"),
     ("Browser", "web-browser-symbolic", "lennox-open browser"),
     ("Ask Claude", "dialog-question-symbolic", "lennox-ask"),

@@ -1,0 +1,15 @@
+[Unit]
+Description=Lennox calm start: no processor turbo while the laptop starts, then your fan profile
+Documentation=file:///usr/local/bin/lennox-cpucap
+DefaultDependencies=no
+After=local-fs.target
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/sys/devices/system/cpu/intel_pstate
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/lennox-cpucap calm 120
+
+[Install]
+WantedBy=sysinit.target

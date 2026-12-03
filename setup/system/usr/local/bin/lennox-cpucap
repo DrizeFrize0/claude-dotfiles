@@ -3,8 +3,12 @@
 # through pkexec without a password: see /etc/polkit-1/rules.d/50-lennox-cpucap.rules).
 # It only writes the Intel power limits and boost preference below, so it can't be used for anything else.
 #   lennox-cpucap silent|cool|normal|turbo|fan-max|fan-auto
+#   lennox-cpucap calm [SECONDS]   calm start: no turbo for a while (boot and login), then the saved profile
+#   lennox-cpucap restore          the saved profile (the last one chosen; it survives restarts)
 set -euo pipefail
 DIR="${LENNOX_PSTATE_DIR:-/sys/devices/system/cpu/intel_pstate}"
+SAVED="${LENNOX_CPUCAP_STATE:-/var/lib/lennox}/cpu-profile"
+FLAG="${LENNOX_CALM_FLAG:-/run/lennox-calmstart}"    # "PID END" while a calm start runs
 # Fan control the HP laptop driver (hp-wmi) offers: max speed or the laptop's own curve
 hp_fans() {
     local d
@@ -17,20 +21,66 @@ case "${1:-}" in
     fan-auto) for f in $(hp_fans); do echo 2 > "$f"; done; exit 0 ;;
 esac
 [[ -d "$DIR" ]] || exit 0                     # another kind of processor: nothing to cap
+
+limits() {
+    local turbo pct epp plat f
+    case "$1" in
+        silent) turbo=1; pct=60; epp=power; plat=quiet ;;
+        cool) turbo=0; pct=80; epp=balance_power; plat=cool ;;
+        normal) turbo=0; pct=90; epp=balance_performance; plat=balanced ;;
+        turbo) turbo=0; pct=100; epp=performance; plat=performance ;;
+    esac
+    # The laptop's own fan curve (firmware profile): HP has a "cool" one that runs the fans harder
+    local PLAT="${LENNOX_PLATFORM_DIR:-/sys/firmware/acpi}/platform_profile"
+    if [[ -w "$PLAT" ]] && grep -qw "$plat" "${PLAT}_choices" 2>/dev/null; then echo "$plat" > "$PLAT" 2>/dev/null || true; fi
+    echo "$turbo" > "$DIR/no_turbo"
+    echo "$pct" > "$DIR/max_perf_pct"
+    # How eagerly the processor boosts (a cooler default than the kernel's)
+    for f in "${LENNOX_CPU_DIR:-/sys/devices/system/cpu}"/cpu[0-9]*/cpufreq/energy_performance_preference; do
+        [[ -w "$f" ]] && echo "$epp" > "$f" 2>/dev/null || true
+    done
+}
+
+saved() {
+    local p; p="$(cat "$SAVED" 2>/dev/null || true)"
+    case "$p" in silent|cool|normal|turbo) echo "$p" ;; *) echo cool ;; esac
+}
+
+calm_running() {   # a calm start that is still alive (its PID, and really this script)
+    local pid _end
+    read -r pid _end 2>/dev/null < "$FLAG" || return 1
+    [[ "$pid" =~ ^[0-9]+$ ]] && grep -qs lennox-cpucap "/proc/$pid/cmdline"
+}
+
+# Calm start: everything starting at once (boot, login) sends the processor to full turbo, and the
+# temperature jumps to 95 degrees for no gain. Turbo stays off until the rush is over, then the saved profile.
+calm() {
+    local secs="${1:-120}" now end _pid
+    [[ "$secs" =~ ^[0-9]+$ ]] && (( secs <= 600 )) || secs=120
+    end=$(( $(date +%s) + secs ))
+    if calm_running; then                       # one is running already: it just lasts longer
+        read -r _pid old < "$FLAG"
+        (( end > old )) && echo "$_pid $end" > "$FLAG"
+        return 0
+    fi
+    mkdir -p "$(dirname "$FLAG")"
+    echo "$$ $end" > "$FLAG"
+    while read -r _pid end 2>/dev/null < "$FLAG"; do
+        now=$(date +%s)
+        (( now < end )) || break
+        limits silent                           # again and again: the power daemon may put turbo back
+        sleep "${LENNOX_CALM_STEP:-5}"
+    done
+    rm -f "$FLAG"
+    limits "$(saved)"
+}
+
 case "${1:-}" in
-    silent) turbo=1; pct=60; epp=power ;;
-    cool) turbo=0; pct=80; epp=balance_power ;;
-    normal) turbo=0; pct=90; epp=balance_performance ;;
-    turbo) turbo=0; pct=100; epp=performance ;;
-    *) echo "usage: lennox-cpucap silent|cool|normal|turbo|fan-max|fan-auto" >&2; exit 2 ;;
+    silent|cool|normal|turbo)
+        mkdir -p "$(dirname "$SAVED")" && echo "$1" > "$SAVED" || true
+        calm_running && exit 0                  # a calm start is on: it puts this one in when it ends
+        limits "$1" ;;
+    calm) calm "${2:-}" ;;
+    restore) calm_running || limits "$(saved)" ;;
+    *) echo "usage: lennox-cpucap silent|cool|normal|turbo|fan-max|fan-auto|calm [SECONDS]|restore" >&2; exit 2 ;;
 esac
-# The laptop's own fan curve (firmware profile): HP has a "cool" one that runs the fans harder
-PLAT="${LENNOX_PLATFORM_DIR:-/sys/firmware/acpi}/platform_profile"
-case "$1" in silent) plat=quiet ;; cool) plat=cool ;; normal) plat=balanced ;; turbo) plat=performance ;; esac
-if [[ -w "$PLAT" ]] && grep -qw "$plat" "${PLAT}_choices" 2>/dev/null; then echo "$plat" > "$PLAT" 2>/dev/null || true; fi
-echo "$turbo" > "$DIR/no_turbo"
-echo "$pct" > "$DIR/max_perf_pct"
-# How eagerly the processor boosts (a cooler default than the kernel's)
-for f in "${LENNOX_CPU_DIR:-/sys/devices/system/cpu}"/cpu[0-9]*/cpufreq/energy_performance_preference; do
-    [[ -w "$f" ]] && echo "$epp" > "$f" 2>/dev/null || true
-done

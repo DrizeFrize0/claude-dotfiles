@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# App store: Arch, AUR and Flathub in one search (Lennox Settings > App Store).
+# App store: Arch, AUR and Flathub in one search (the App Store app uses this).
 #   lennox-apps search WORDS...
 #   lennox-apps install|update|remove arch|aur|flathub ID
 #   lennox-apps installed
-#   lennox-apps                    open the App Store page
+#   lennox-apps                    open the App Store app (lennox-store)
 export PATH="$HOME/.local/bin:$PATH"
-[[ $# -eq 0 ]] && exec lennox-settings --page store
+[[ $# -eq 0 ]] && exec lennox-store
 PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.appstore "$@"
