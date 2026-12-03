@@ -11,7 +11,7 @@ mapfile -t sh < <(for f in install.sh setup/system/usr/local/bin/* dotfiles/.loc
 shellcheck -S warning -x "${sh[@]}" && echo "ok (${#sh[@]} scripts)" || fail=1
 
 hdr "pyflakes + compile"
-mapfile -t py < <(find dotfiles/.local/share/lennox/python -name '*.py'; for f in dotfiles/.local/bin/*; do head -1 "$f" | grep -q python && echo "$f"; done)
+mapfile -t py < <(find dotfiles/.local/share/lennox/python pi -name '*.py'; for f in dotfiles/.local/bin/*; do head -1 "$f" | grep -q python && echo "$f"; done)
 ${PYFLAKES:-python3 -m pyflakes} "${py[@]}" && echo "ok (${#py[@]} files)" || fail=1
 for f in "${py[@]}"; do /usr/bin/python3.12 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" || fail=1; done
 
@@ -52,6 +52,7 @@ python3 -W ignore tests/test_powerauto.py 2>&1 | tail -3 | grep -q "^OK" && echo
 bash tests/test_ui.sh | grep -q FAIL && { bash tests/test_ui.sh | grep FAIL; fail=1; } || echo ok terminal look
 bash tests/test_upgrade_look.sh | grep -q FAIL && { bash tests/test_upgrade_look.sh | grep FAIL; fail=1; } || echo ok upgrade flow
 python3 -W ignore tests/test_net.py 2>&1 | tail -3 | grep -q "^OK" && echo ok network || { python3 tests/test_net.py 2>&1 | tail -15; fail=1; }
+python3 -W ignore tests/test_pidoctor.py 2>&1 | tail -3 | grep -q "^OK" && echo ok pi-doctor || { python3 tests/test_pidoctor.py 2>&1 | tail -15; fail=1; }
 python3 -W ignore tests/test_vpn.py 2>&1 | tail -3 | grep -q "^OK" && echo ok vpn || { python3 tests/test_vpn.py 2>&1 | tail -15; fail=1; }
 python3 -W ignore tests/test_disk.py 2>&1 | tail -3 | grep -q "^OK" && echo ok disk || { python3 tests/test_disk.py 2>&1 | tail -15; fail=1; }
 bash tests/test_disk_live.sh | grep -q "^OK" && echo ok disk-live || { bash tests/test_disk_live.sh | tail; fail=1; }
