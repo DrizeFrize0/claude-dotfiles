@@ -30,7 +30,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "1.0"
+VERSION = "1.1"
 ROOT = os.environ.get("PI_DOCTOR_ROOT", "")          # tests point this at a pretend filesystem
 FAKE = {"0.0.0.0", "::", "::1"}
 GROUPS = {
@@ -318,6 +318,18 @@ def ping_df(size, host="1.1.1.1"):
     return run(["ping", "-n", "-c", "1", "-W", "2", "-M", "do", "-s", str(size), host], 8)[0] == 0
 
 
+def told_mtu(text):
+    """The size the network says it takes ("Frag needed ... mtu = 1492" or "message too long, mtu=1492"), or None
+    when big packets just vanish (then programs can't find out by themselves)."""
+    m = re.search(r"mtu\s*=\s*(\d+)", text)
+    return int(m.group(1)) if m else None
+
+
+def lan_ip(dev):
+    m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", out(["ip", "-4", "-o", "addr", "show", "dev", dev])) if dev else None
+    return m.group(1) if m else ""
+
+
 def find_mtu(works, high=1472, low=1200):
     if not works(low):
         return None
@@ -529,8 +541,14 @@ class Doctor:
         dev = self.facts.get("dev")
         raw = read(f"/sys/class/net/{dev}/mtu").strip() if dev else ""
         mtu = int(raw) if raw.isdigit() else 1500
-        if ping_df(mtu - 28):
+        code, o, e = run(["ping", "-n", "-c", "2", "-W", "2", "-M", "do", "-s", str(mtu - 28), "1.1.1.1"], 10)
+        if code == 0:
             self.good(f"Packet size: {mtu} gets through")
+            return
+        told = told_mtu(o + e)
+        if told:
+            self.good(f"Packet size: the internet line takes {told} (fiber with PPPoE does that); the router says so, "
+                      "so programs adjust by themselves")
             return
         best = find_mtu(ping_df, high=mtu - 29)
         if best:
@@ -539,11 +557,17 @@ class Doctor:
 
     def fix_mtu(self, dev, mtu):
         name, kind = nm_connection(dev)
-        run(["ip", "link", "set", "dev", dev, "mtu", str(mtu)])
-        if name:
+        if name:                                     # NetworkManager puts its own size back, so it has to be told
             prop = "802-11-wireless.mtu" if "wireless" in (kind or "") else "802-3-ethernet.mtu"
             run(["nmcli", "connection", "modify", name, prop, str(mtu)])
-        return f"packet size {mtu} on {dev}"
+            run(["nmcli", "device", "reapply", dev], 30)
+        else:
+            run(["ip", "link", "set", "dev", dev, "mtu", str(mtu)])
+        now = read(f"/sys/class/net/{dev}/mtu").strip()
+        if now == str(mtu):
+            return f"packet size {mtu} on {dev}"
+        return f"saved; it takes effect when {dev} reconnects (sudo nmcli connection up \"{name}\")" if name else \
+            f"couldn't set it on {dev}"
 
     # -------------------------------------------------------- 4. the DNS chain
 
@@ -711,16 +735,22 @@ class Doctor:
         """DNS that skips the proxy (Docker, anything asking 8.8.8.8 itself): does the network answer or filter it?"""
         hijack = ask("192.0.2.53", "discord.com", timeout=2)            # no DNS server lives there
         self.facts["hijack"] = hijack is not None
-        if hijack is not None:
-            self.bad("hijack", "Something on your network answers DNS itself (even sent to an address with no DNS server)",
-                     "The router (or the provider) catches every normal DNS lookup. Only encrypted DNS goes around it"
-                     + (": your proxy does that for this Pi" if have_proxy else ""))
+        caught = "Your network catches every normal DNS lookup (it answered one sent to an address with no DNS server)"
+        if hijack is not None and have_proxy:
+            self.note(caught + ". Your proxy goes around it for this Pi.")
+        elif hijack is not None:
+            self.bad("hijack", caught, "The router (or the provider) answers instead of the DNS you chose. Only encrypted "
+                     "DNS goes around it (DNS over HTTPS, like a small proxy for dnsmasq).")
         plain = many(lambda n: ask("8.8.8.8", n), TEST_NAMES)
         bad = [n for n, a in plain.items() if verdict(a) in ("fake", "none")]
         self.facts["plain_filtered"] = bad
         if bad:
             self.note("Normal (unencrypted) DNS is filtered on this network: " + ", ".join(bad)
                       + ". Anything that skips your proxy (Docker containers, programs with their own DNS) gets blocked.")
+            ip = lan_ip(self.facts.get("dev"))
+            if have_proxy and ip:
+                self.note(f"Other devices at home (laptop, phone, console) get this Pi's unfiltered answers if they use "
+                          f"{ip} as their DNS.")
         elif any(verdict(a) == "fail" for a in plain.values()):
             self.note("Normal DNS to 8.8.8.8 doesn't answer here (blocked on this network)")
         else:
@@ -811,6 +841,9 @@ class Doctor:
     def check_sites(self):
         self.section("Sites (through this Pi's own DNS)")
         states = many(probe, SITES)
+        again = [n for n, st in states.items() if st != "ok"]
+        if again:                                                       # one miss can be chance: try those once more
+            states.update(many(probe, again))
         words = {"dns-fake": "fake address", "dns-none": "not found", "intercepted": "intercepted", "unreachable": "no connection"}
         for group, names in GROUPS.items():
             bad = [f"{n} ({words[states[n]]})" for n in names if states[n] != "ok"]

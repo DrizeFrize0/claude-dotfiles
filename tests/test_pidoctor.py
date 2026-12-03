@@ -106,6 +106,11 @@ class Helpers(unittest.TestCase):
         self.assertIn("# pi-doctor: @reboot /usr/bin/python3", new)
         self.assertIn("0 3 * * * backup", new)
 
+    def test_the_network_says_its_size(self):
+        self.assertEqual(D.told_mtu("From 192.168.10.1 icmp_seq=1 Frag needed and DF set (mtu = 1492)"), 1492)
+        self.assertEqual(D.told_mtu("ping: local error: message too long, mtu=1492"), 1492)
+        self.assertIsNone(D.told_mtu("2 packets transmitted, 0 received, 100% packet loss"))
+
     def test_clock_words_and_mtu_search(self):
         self.assertEqual(D.say_secs(-7200), "2 hours behind")
         self.assertEqual(D.find_mtu(lambda size: size <= 1444), 1472)
