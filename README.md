@@ -71,7 +71,7 @@ All shortcuts: [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 | Dock | nwg-dock-hyprland |
 | Colors | matugen (Material You from the wallpaper), `awww` for wallpapers |
 | Login | SDDM, Lennox's own theme: your blurred wallpaper, stars, a glowing card, Caps Lock warning |
-| Boot menu | GRUB with the Lennox look in your colors, Windows listed (`lennox-grubtheme`) |
+| Boot menu | GRUB with the Lennox look in your colors (`lennox-grubtheme`) |
 | Terminal | kitty + zsh + Oh My Posh, fastfetch |
 | Apps | Zen Browser, Nautilus, Papers, File Roller, Disks, Amberol, Snapshot, OnlyOffice, Vesktop, Steam, Prism Launcher, VS Code, IntelliJ |
 | Bar extras | Temperatures with a live tooltip (`lennox-sysmon`), AI coding spend with a monthly budget (`lennox-aispend`, needs `codeburn`) |

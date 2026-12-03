@@ -6,7 +6,6 @@ and played from one command.
     python3 -m lennox.fortnite play             in the Fortnite boot: open the launcher; otherwise restart into it
     python3 -m lennox.fortnite launcher         download / update Epic's Linux launcher (AppImage)
     python3 -m lennox.fortnite cloud            play in the browser instead (GeForce NOW / Xbox Cloud Gaming)
-    python3 -m lennox.fortnite windows          restart into Windows once
     python3 -m lennox.fortnite undo             how to take it all out again
 
 How it works. Epic only lets Fortnite online when the whole boot chain is locked down: Secure Boot with a key
@@ -14,11 +13,11 @@ it recognises, a TPM 2.0 chip, a signed kernel that only loads signed modules, k
 security module, kexec off and the IOMMU on. Plain Arch kernels are not signed by a key Epic knows, but
 CachyOS (an Arch-based distro Epic tested) ships a signed "EAC kernel" with signed NVIDIA modules, and its
 eac-setup tool builds a separate boot entry for it. Lennox borrows exactly that: your normal Lennox boot
-stays as it is, and you restart into the Fortnite entry when you want to play. Windows keeps booting, because
-Microsoft's keys stay enrolled.
+stays as it is, and you restart into the Fortnite entry when you want to play. Microsoft's keys stay
+enrolled even without Windows: the laptop's own firmware parts (the graphics chip's start-up code) are signed
+with them, and removing them can leave the screen black at boot.
 
-Before you start: a restore point is taken, and if Windows uses BitLocker (HP laptops often have "Device
-encryption" on), have its recovery key ready (aka.ms/myrecoverykey): changing Secure Boot keys can ask for it.
+Before you start, a restore point is taken.
 """
 
 import glob
@@ -173,25 +172,6 @@ def verdict(items):
     return "setup", "Not set up yet: lennox-fortnite setup does it step by step."
 
 
-# ------------------------------------------------------------------ boot entries
-
-def boot_entries(text):
-    """[(number, label)] from `efibootmgr` output."""
-    found = []
-    for line in text.splitlines():
-        m = re.match(r"^Boot([0-9A-Fa-f]{4})\*?\s+(.+?)(\t|  |\s+HD\(|$)", line)
-        if m:
-            found.append((m.group(1).upper(), m.group(2).strip()))
-    return found
-
-
-def find_entry(entries, *words):
-    for number, label in entries:
-        if any(w.lower() in label.lower() for w in words):
-            return number
-    return None
-
-
 # ------------------------------------------------------------------ setup, one step at a time
 
 def next_step(items, repo_added, setup_mode):
@@ -233,13 +213,11 @@ def confirm(question, ask=input):
 
 SAFETY = """Before anything changes:
   • A restore point is taken (lennox-safety), so the normal Lennox boot can always be put back.
-  • If Windows uses BitLocker / Device encryption, have its recovery key ready: aka.ms/myrecoverykey
-    (new Secure Boot keys can make Windows ask for it once).
   • Keep the laptop plugged in.
 """
 
 BIOS_SETUP_MODE = """Next: clear the Secure Boot keys in the BIOS (Setup Mode). Microsoft's keys are put back
-automatically in the next step, so Windows keeps working.
+automatically in the next step (the laptop's firmware needs them, Windows or not).
   1. Save your work. Run: systemctl reboot --firmware-setup   (or press F10 while the HP logo shows)
   2. Security > Secure Boot Configuration (HP: "Secure Boot Configuration")
   3. Choose "Clear Secure Boot keys" / "Delete all keys" (also called "Setup Mode"). Keep Secure Boot OFF for now.
@@ -249,7 +227,7 @@ automatically in the next step, so Windows keeps working.
 BIOS_SB_ON = """Last BIOS visit: turn Secure Boot ON.
   1. Run: systemctl reboot --firmware-setup   (or F10 at the HP logo)
   2. Security > Secure Boot Configuration > Secure Boot: Enabled. Do NOT restore the factory keys.
-  3. Save (F10). Lennox and Windows both still boot. Then run: lennox-fortnite setup
+  3. Save (F10). Lennox still boots as before. Then run: lennox-fortnite setup
 """
 
 
@@ -351,17 +329,6 @@ def play(ask=input, say=print):
     return 0 if term(["sudo", "eac-setup", "boot"]) else 1
 
 
-def windows(ask=input, say=print):
-    code, out, _err = sh.run(["efibootmgr"], 5)
-    number = find_entry(boot_entries(out), "Windows Boot Manager") if code == 0 else None
-    if not number:
-        say("No Windows entry found in the boot list.")
-        return 1
-    if not confirm("Restart into Windows now?", ask):
-        return 1
-    return 0 if term(["sudo", "efibootmgr", "--bootnext", number]) and term(["systemctl", "reboot"]) else 1
-
-
 UNDO = """Taking Fortnite support out again:
   1. Remove the Fortnite kernel and its boot entry:  sudo pacman -Rns linux-cachyos-eac linux-cachyos-eac-nvidia-open systemd-boot-cachyos-signed
   2. Remove the CachyOS repositories:  curl -fLO https://mirror.cachyos.org/cachyos-repo.tar.xz && tar xf cachyos-repo.tar.xz
@@ -395,12 +362,10 @@ def main(argv):
         sh.run(["xdg-open", CLOUD[0][1]], 5)
         print("Cloud play needs no setup and no Secure Boot (Fortnite is free on both).")
         return 0
-    if cmd == "windows":
-        return windows()
     if cmd == "undo":
         print(UNDO)
         return 0
-    print("usage: lennox-fortnite check | setup | play | launcher | cloud | windows | undo", file=sys.stderr)
+    print("usage: lennox-fortnite check | setup | play | launcher | cloud | undo", file=sys.stderr)
     return 2
 
 

@@ -125,12 +125,6 @@ rm("/dev/tpmrm0")
 check(F.verdict(F.checks(pacman))[0] == "blocked", "no TPM: blocked, with the BIOS hint")
 check(F.next_step(F.checks(pacman), True, False) == "blocked", "and setup refuses")
 
-# efibootmgr parsing (Windows entry for 'restart into Windows')
-text = ("BootCurrent: 0003\nBootOrder: 0003,0000,0001\nBoot0000* Windows Boot Manager\tHD(1,GPT,abc)/File(\\EFI\\Microsoft)\n"
-        "Boot0001  rEFInd\tHD(1,GPT,abc)\nBoot0003* arch\tHD(1,GPT,abc)/File(\\EFI\\arch\\grubx64.efi)\nBoot001A* CachyOS EAC\tHD(1)\n")
-entries = F.boot_entries(text)
-check(F.find_entry(entries, "Windows Boot Manager") == "0000", "Windows entry found")
-check(F.find_entry(entries, "CachyOS EAC") == "001A" and F.find_entry(entries, "nothing") is None, "EAC entry found, unknown is None")
-check(len(entries) == 4, "every entry is parsed")
+check(F.main(["x", "windows"]) == 2, "Lennox only: there is no restart-into-Windows command")
 print("OK fortnite" if not fails else "FAILED fortnite: %d" % len(fails))
 sys.exit(1 if fails else 0)

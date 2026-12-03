@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # Fortnite on Lennox (Easy Anti-Cheat Linux v2): check, set up step by step, play.
-#   lennox-fortnite check | setup | play | launcher | cloud | windows | undo
+#   lennox-fortnite check | setup | play | launcher | cloud | undo
 PYTHONPATH="$HOME/.local/share/lennox/python" exec python3 -m lennox.fortnite "$@"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Lennox look for the GRUB boot menu: a night sky in your accent color, LENNOX on top, a glass panel,
-# a glowing pill on the chosen entry, icons for Lennox, Windows, the memory test and the BIOS, a countdown.
-# Entries read "Lennox" instead of "Arch Linux", and Windows is listed (os-prober).
+# a glowing pill on the chosen entry, icons for Lennox, the memory test and the BIOS, a countdown.
+# Entries read "Lennox" instead of "Arch Linux". Lennox is the only system: no other OS is looked for.
 #   lennox-grubtheme status          what the boot menu has now
 #   lennox-grubtheme plan            what "enable" would change (changes nothing)
 #   lennox-grubtheme enable --yes    install the theme and rebuild the menu (asks for your password)
@@ -79,8 +79,6 @@ make_theme() {   # make_theme DIR: every file of the theme into DIR (no root nee
         im -size 48x48 xc:none -fill "$white" -draw 'circle 24,24 24,4' -fill '#0d1130' -draw 'circle 30,18 30,8' "$dir/icons/lennox.png"
     fi
     im -size 48x48 xc:none -fill "$white" -draw 'polygon 24,3 45,45 24,35 3,45' "$dir/icons/arch.png"
-    im -size 48x48 xc:none -fill "$white" -draw 'roundrectangle 4,4 22,22 3,3' -draw 'roundrectangle 26,4 44,22 3,3' \
-        -draw 'roundrectangle 4,26 22,44 3,3' -draw 'roundrectangle 26,26 44,44 3,3' "$dir/icons/windows.png"
     im -size 48x48 xc:none -fill none -stroke "$white" -strokewidth 4 -draw 'roundrectangle 9,9 39,39 5,5' \
         -fill "$white" -stroke none -draw 'rectangle 17,17 31,31' "$dir/icons/memtest86.png"
     im -size 48x48 xc:none -fill none -stroke "$white" -strokewidth 5 -draw 'circle 24,24 24,12' \
@@ -198,8 +196,6 @@ status() {
     echo "Lennox theme:    $(theme_on && echo on || echo off)"
     echo "Entry name:      $(get_var GRUB_DISTRIBUTOR || true)"
     echo "Menu shows for:  $(get_var GRUB_TIMEOUT) s ($(get_var GRUB_TIMEOUT_STYLE))"
-    if [[ "$(get_var GRUB_DISABLE_OS_PROBER)" == "false" ]]; then echo "Windows entry:   on (os-prober)"; else echo "Windows entry:   off"; fi
-    command -v os-prober >/dev/null || echo "                 (os-prober is not installed)"
     echo "Accent color:    $(accent)"
 }
 
@@ -209,7 +205,6 @@ plan() {
     echo "  - paint the theme into /boot/grub/themes/lennox (accent $(accent))"
     echo "  - set GRUB_THEME, GRUB_GFXMODE=auto, GRUB_TIMEOUT_STYLE=menu, GRUB_DISTRIBUTOR=\"Lennox\""
     echo "  - show the menu for 5 seconds (if it was hidden or 0 s)"
-    echo "  - list Windows (GRUB_DISABLE_OS_PROBER=false; installs os-prober if missing)"
     grep -qE '^GRUB_TERMINAL_OUTPUT=.*console' "$GRUB_DEFAULT_FILE" 2>/dev/null && echo "  - turn off the text-only menu (GRUB_TERMINAL_OUTPUT=console)"
     echo "  - rebuild /boot/grub/grub.cfg"
     echo "Undo: lennox-grubtheme disable --yes"
@@ -230,10 +225,6 @@ enable() {
     set_var GRUB_DISTRIBUTOR Lennox
     local t; t="$(get_var GRUB_TIMEOUT)"
     [[ "$t" =~ ^[0-9]+$ ]] && (( t > 0 )) || set_var GRUB_TIMEOUT 5
-    if ! command -v os-prober >/dev/null && [[ -z "$ROOT" ]]; then
-        $SUDO pacman -S --needed --noconfirm os-prober >/dev/null 2>&1 || echo "Could not install os-prober: Windows may not be listed."
-    fi
-    set_var GRUB_DISABLE_OS_PROBER false
     grep -qE '^GRUB_TERMINAL_OUTPUT=.*console' "$GRUB_DEFAULT_FILE" && comment_var GRUB_TERMINAL_OUTPUT
     echo "Lennox theme installed."
     rebuild_menu
@@ -265,7 +256,7 @@ preview() {   # a picture of the menu: the background, the panel, three entries 
     make_theme "$tmp/t" || return 1
     local y=410 i=0 label icon
     cp "$tmp/t/background.png" "$tmp/p.png"
-    for entry in "Lennox|lennox" "Advanced options for Lennox|lennox" "Windows Boot Manager|windows" "Memory test (memtest86+)|memtest86" "UEFI Firmware Settings|efi"; do
+    for entry in "Lennox|lennox" "Advanced options for Lennox|lennox" "Memory test (memtest86+)|memtest86" "UEFI Firmware Settings|efi"; do
         label="${entry%%|*}"; icon="${entry##*|}"
         if (( i == 0 )); then
             im "$tmp/p.png" \( "$tmp/t/select_w.png" \( "$tmp/t/select_c.png" -resize 672x56! \) "$tmp/t/select_e.png" +append \) \

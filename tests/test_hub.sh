@@ -13,6 +13,7 @@ printf '#!/bin/sh\necho "browser $@" >> %s/log\n' "$T" > "$HOME/.local/bin/lenno
 printf '#!/bin/sh\necho "chromium $@" >> %s/log\n' "$T" > "$T/bin/chromium"
 chmod +x "$T/bin/"* "$HOME/.local/bin/"*
 export PATH="$T/bin:$PATH"
+export LENNOX_HUB_APPS=chromium     # only the fake one: a real browser on this machine must not count
 hub() { : > "$T/log"; bash "$HOME/.local/bin/lennox-hub" "$@"; sleep 0.3; }
 hub; check "no address: says so and stops" 'grep -q "Set its address" "$T/log"'
 echo '{"hub": {"url": "192.168.1.20:8080"}}' > "$HOME/.config/lennox/settings.json"

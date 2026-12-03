@@ -10,7 +10,8 @@ if [[ -z "$url" ]]; then
     exit 1
 fi
 [[ "$url" == *://* ]] || url="http://$url"
-for b in chromium chromium-browser google-chrome-stable brave; do
+# LENNOX_HUB_APPS: tests name the browsers to look for, so a browser installed on the test machine is not used
+for b in ${LENNOX_HUB_APPS:-chromium chromium-browser google-chrome-stable brave}; do
     if command -v "$b" >/dev/null 2>&1; then
         exec setsid -f "$b" "--app=$url" --class=lennox-hub >/dev/null 2>&1
     fi

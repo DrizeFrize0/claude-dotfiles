@@ -7,7 +7,7 @@
 
 What's in it: Lennox settings, your tweaks (custom.lua, monitors, kitty, zsh),
 Claude Code rules, alarms and timers, focus and sleep stats, and the current
-wallpaper. Pick a folder that survives a reinstall: the Windows drive, a USB
+wallpaper. Pick a folder that survives a reinstall: a USB
 stick, or a synced cloud folder.
 """
 
@@ -164,7 +164,7 @@ def main(argv):
             print("Choose a backup folder first (Lennox Settings > Backup)", file=sys.stderr)
             return 1
         if not os.path.isdir(os.path.dirname(dest.rstrip("/")) or "/"):
-            # e.g. the Windows drive or USB stick isn't plugged in / mounted
+            # e.g. the USB stick isn't plugged in / mounted
             if mode == "auto":
                 _notify("Backup skipped", f"{dest} isn't there (drive not connected?)", "dialog-warning-symbolic")
             print(f"{dest} isn't there (drive not connected?)", file=sys.stderr)

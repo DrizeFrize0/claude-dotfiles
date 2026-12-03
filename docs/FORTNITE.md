@@ -18,13 +18,12 @@ locked down:
 Plain Arch kernels aren't signed by a key Epic knows. CachyOS, an Arch-based distro Epic tested, ships a
 signed "EAC kernel" with signed NVIDIA drivers, plus a tool (`eac-setup`) that makes a separate boot
 entry for it. Lennox uses exactly that. Your normal Lennox boot doesn't change. When you want to play,
-Lennox restarts into the Fortnite boot. Windows keeps booting, because Microsoft's keys stay enrolled.
+Lennox restarts into the Fortnite boot. Microsoft's keys stay enrolled even without Windows: the laptop's own
+firmware parts (like the graphics chip's start-up code) are signed with them, and without them the screen can
+stay black at boot.
 
 ## Before you start
 
-- **BitLocker key.** HP laptops often have Windows "Device encryption" on. New Secure Boot keys can make
-  Windows ask for the recovery key once. Get it now from aka.ms/myrecoverykey (sign in with your
-  Microsoft account) and write it down.
 - **Plug in the charger.**
 - `lennox-fortnite check` shows where you are at any time.
 
@@ -65,7 +64,6 @@ the system isn't supported (Epic says you are not banned for that, you just get 
 - **Tournaments.** They aren't supported on Linux yet (Epic).
 - **No setup at all.** `lennox-fortnite cloud` opens GeForce NOW or Xbox Cloud Gaming, which work in the
   browser today.
-- **Windows.** `lennox-fortnite windows` restarts into Windows once.
 
 ## Undo
 

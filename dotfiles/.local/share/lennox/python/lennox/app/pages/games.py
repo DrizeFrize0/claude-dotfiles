@@ -30,8 +30,8 @@ class Page:
         self.fn_group = Adw.PreferencesGroup(
             title="Fortnite",
             description="Epic's anti-cheat runs Fortnite on Linux when the boot is locked down (Secure Boot, TPM, a signed "
-                        "kernel). Lennox sets that up as a separate Fortnite boot entry; your normal Lennox and Windows "
-                        "stay as they are.")
+                        "kernel). Lennox sets that up as a separate Fortnite boot entry; your normal Lennox boot "
+                        "stays as it is.")
         self.fn_status = rows.info_row("Status", "Checking…")
         self.fn_group.add(self.fn_status)
         self.fn_rows = []
@@ -41,8 +41,6 @@ class Page:
                                           lambda: self._fn_terminal("setup"), "emblem-system-symbolic"))
         self.fn_group.add(rows.button_row("Play in the cloud", "GeForce NOW or Xbox Cloud: no setup needed", "Open",
                                           lambda: run_async([lennox_bin("lennox-fortnite"), "cloud"]), "weather-overcast-symbolic"))
-        self.fn_group.add(rows.button_row("Restart into Windows", "Once; Lennox stays the default", "Restart…",
-                                          lambda: self._fn_terminal("windows"), "system-reboot-symbolic"))
         page.add(self.fn_group)
 
         play = Adw.PreferencesGroup(title="Play")

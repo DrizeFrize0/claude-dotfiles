@@ -31,18 +31,18 @@ check "the theme is set (the commented example line is replaced, not duplicated)
     "[ \$(grep -c 'GRUB_THEME' $G) = 1 ] && grep -qx 'GRUB_THEME=\"/boot/grub/themes/lennox/theme.txt\"' $G"
 check "entries are called Lennox" "grep -qx 'GRUB_DISTRIBUTOR=\"Lennox\"' $G"
 check "a hidden 0 s menu now shows for 5 s" "grep -qx 'GRUB_TIMEOUT=\"5\"' $G && grep -qx 'GRUB_TIMEOUT_STYLE=\"menu\"' $G"
-check "Windows is listed (os-prober on)" "grep -qx 'GRUB_DISABLE_OS_PROBER=\"false\"' $G"
+check "Lennox only: no other OS is looked for (os-prober stays off)" "grep -qx '#GRUB_DISABLE_OS_PROBER=false' $G && ! grep -q '^GRUB_DISABLE_OS_PROBER' $G"
 check "the text-only output is switched off" "grep -qx '#GRUB_TERMINAL_OUTPUT=console' $G"
 check "the kernel line (with the bad-RAM block) is untouched" "grep -qF 'memmap=1M\\\$0x20d900000' $G"
 check "the menu is rebuilt" "grep -q 'mkconfig -o $T/root/boot/grub/grub.cfg' $T/log"
 D="$T/root/boot/grub/themes/lennox"
-check "theme files are there" "[ -s $D/theme.txt ] && [ -s $D/background.png ] && [ -s $D/select_c.png ] && [ -s $D/icons/windows.png ] && [ -s $D/icons/lennox.png ]"
+check "theme files are there" "[ -s $D/theme.txt ] && [ -s $D/background.png ] && [ -s $D/select_c.png ] && [ -s $D/icons/lennox.png ] && [ -s $D/icons/memtest86.png ] && [ ! -e $D/icons/windows.png ]"
 check "the accent color comes from the desktop colors" "grep -q '#ff7a59' $D/theme.txt"
 if command -v grub-mkfont >/dev/null; then
     check "fonts are built and named in theme.txt" "[ -s $D/lennox-24.pf2 ] && grep -q 'item_font = \"Lennox Regular 24\"' $D/theme.txt"
 fi
 out="$(bash "$S" status)"
-check "status says it is on" "grep -q 'Lennox theme:    on' <<<\"\$out\" && grep -q 'Windows entry:   on' <<<\"\$out\""
+check "status says it is on" "grep -q 'Lennox theme:    on' <<<\"\$out\""
 bash "$S" enable --yes >/dev/null
 check "enabling twice keeps the first backup and one theme line" "cmp -s $G.lennox-theme-backup $T/original && [ \$(grep -c '^GRUB_THEME=' $G) = 1 ]"
 echo '{"primary": "#33cc99"}' > "$T/colors.json"

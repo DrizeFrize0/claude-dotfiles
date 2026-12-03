@@ -157,7 +157,7 @@ def mounts(path="/proc/self/mounts"):
 
 
 def drives(mount_list=None):
-    """[(path, fstype, free_bytes)] mounted drives that are not the system: USB sticks, the Windows drive..."""
+    """[(path, fstype, free_bytes)] mounted drives that are not the system: USB sticks, other disks..."""
     out = []
     for where, kind in (mount_list if mount_list is not None else mounts()):
         if not where.startswith(MOUNT_ROOTS) or kind in ("tmpfs", "overlay", "squashfs", "autofs"):
@@ -229,7 +229,7 @@ def copy_files(dest=None, only=None, dry=False, mount_list=None, home=HOME, say=
         return False, "rsync is missing: sudo pacman -S rsync"
     where = target(dest, mount_list=mount_list)
     if not where:
-        return False, "No drive found. Plug in a USB stick or open the Windows drive in Files, then try again."
+        return False, "No drive found. Plug in a USB stick (or open another drive in Files), then try again."
     kind = fs_of(where, mount_list)
     wanted = [only.strip("/")] if only else folders()
     total, missing = 0, []

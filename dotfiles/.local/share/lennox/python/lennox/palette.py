@@ -61,7 +61,6 @@ ACTIONS = [
     ("Fortnite in the cloud (GeForce NOW / Xbox)", "weather-overcast-symbolic", "lennox-fortnite cloud"),
     ("Boot menu: Lennox look on", "preferences-desktop-theme-symbolic", "kitty --hold lennox-grubtheme enable --yes"),
     ("Boot menu: repaint in my colors", "applications-graphics-symbolic", "kitty --hold lennox-grubtheme restyle"),
-    ("Restart into Windows", "system-reboot-symbolic", "kitty --hold lennox-fortnite windows"),
     ("Fix what's broken (blocked sites, full disk, stopped bar)", "tools-symbolic", "kitty --hold lennox-heal fix"),
     ("Restore point now (system snapshot)", "document-save-symbolic", "kitty --hold lennox-safety snap"),
     ("Undo the last update", "edit-undo-symbolic", "kitty --hold lennox-safety undo"),

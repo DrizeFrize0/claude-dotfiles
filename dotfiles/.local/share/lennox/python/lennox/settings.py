@@ -289,7 +289,7 @@ DEFAULTS = {
     "safety": {
         "snapshot_on_upgrade": True,   # a system restore point before every `lennox upgrade`
         "folders": "Documents, Pictures, Desktop, Videos, Music, .ssh, .gnupg, .minecraft, .zen",   # copied to a drive
-        "drive": "",                   # where file copies go ('' = the roomiest USB / Windows drive)
+        "drive": "",                   # where file copies go ('' = the roomiest USB stick or other drive)
         "remind_days": 14,             # nudge when your files were not copied for this long
         "heal": True,                  # watch for blocked sites and full disks and offer the fix
     },

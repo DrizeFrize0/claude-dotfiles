@@ -11,7 +11,7 @@ from ..util import lennox_bin, run_async
 
 
 def drive_suggestions():
-    """Mounted Windows drives and USB sticks: good homes for a backup."""
+    """Mounted USB sticks and other drives: good homes for a backup."""
     found = []
     try:
         with open("/proc/self/mounts", encoding="utf-8") as f:
@@ -37,7 +37,7 @@ class Page:
         where = Adw.PreferencesGroup(
             title="Backup",
             description="Your Lennox settings, your tweaks, alarms and timers, focus and sleep stats and "
-                        "the current wallpaper, in one small file. Keep it on the Windows drive, a USB stick "
+                        "the current wallpaper, in one small file. Keep it on a USB stick "
                         "or a cloud folder: after a reinstall, run the installer with --restore FILE, or "
                         "press Restore below.")
         self.folder_row = Adw.ActionRow(title="Backup folder", subtitle="Not chosen yet")
